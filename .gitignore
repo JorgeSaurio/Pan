@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db
+# Fotos de referencia reales de Pan: no se versionan (privacidad)
+img/
