@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      name="description"
+      content="Pan y su manada: un juego sobre el cuidado responsable de los animales."
+    />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>Pan y su manada</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Saltar al contenido</a>
+    <main id="main">
+      <!-- Inicio -->
+      <section id="screen-start" class="screen" aria-labelledby="title-start">
+        <div class="start-card">
+          <canvas id="hero-canvas" width="360" height="300" aria-hidden="true"></canvas>
+          <div class="start-text">
+            <h1 id="title-start">Pan y su manada</h1>
+            <p class="tagline">
+              Cuidar a un animal es una responsabilidad diaria que se devuelve en cariño.
+            </p>
+            <p id="save-notice" class="notice" role="alert" hidden></p>
+            <div class="menu">
+              <button type="button" id="btn-new" class="btn primary">Nueva partida</button>
+              <button type="button" id="btn-continue" class="btn" disabled>
+                Continuar partida
+              </button>
+              <button type="button" id="btn-instructions" class="btn">Instrucciones</button>
+              <button type="button" class="btn" data-open-options>Opciones</button>
+            </div>
+          </div>
+        </div>
+        <p class="footnote">
+          Este juego no reemplaza el consejo de un médico veterinario. No recopila datos personales.
+        </p>
+      </section>
+
+      <!-- Instrucciones -->
+      <section id="screen-instructions" class="screen" aria-labelledby="title-instructions" hidden>
+        <div class="panel">
+          <h1 id="title-instructions">Cómo jugar</h1>
+          <p>
+            Pan es una perrita tricolor muy regalona. Cuida sus necesidades y mantén sus barras
+            altas.
+          </p>
+          <h2>Acciones</h2>
+          <ul class="keys">
+            <li><kbd>1</kbd> Darle de comer (solo si tiene hambre)</li>
+            <li><kbd>2</kbd> Darle agua fresca</li>
+            <li><kbd>3</kbd> Salir a pasear</li>
+            <li><kbd>4</kbd> Jugar y correr</li>
+            <li><kbd>5</kbd> Dormir la siesta</li>
+            <li><kbd>6</kbd> Saludar al perrito más cercano (en el parque)</li>
+            <li><kbd>7</kbd> Ir al parque o volver a casa</li>
+            <li><kbd>H</kbd> Cambiar de persona que cuida</li>
+            <li><kbd>Flechas</kbd> o <kbd>W A S D</kbd> Mover a Pan</li>
+            <li><kbd>P</kbd> o <kbd>Esc</kbd> Pausa · <kbd>M</kbd> Silenciar</li>
+          </ul>
+          <h2>Quién cuida a Pan</h2>
+          <ul>
+            <li><strong>Sofía</strong>: comida y agua (+10 % de puntos al alimentar).</li>
+            <li><strong>Tomás</strong>: paseos más largos.</li>
+            <li><strong>Abuela Rosa</strong>: juego y siestas (Pan se duerme más rápido).</li>
+          </ul>
+          <h2>La manada del parque</h2>
+          <p>
+            Toby es juguetón, Luna es tímida (salúdala con calma para ganar su confianza) y Coco es
+            mayor y prefiere la tranquilidad.
+          </p>
+          <p>
+            Mientras más cuides a Pan, más fuerte será su vínculo contigo: ¡te dará lengüetazos de
+            cariño!
+          </p>
+          <button type="button" class="btn primary" data-back-start>Volver</button>
+        </div>
+      </section>
+
+      <!-- Juego -->
+      <section id="screen-game" class="screen game" aria-labelledby="title-game" hidden>
+        <h1 id="title-game" class="visually-hidden">Partida en curso</h1>
+        <div class="game-top">
+          <div class="score-box">
+            <span class="label">Puntos</span>
+            <output id="score" aria-live="off">0</output>
+          </div>
+          <p id="pan-mood" class="mood">Pan está: feliz</p>
+          <p id="time-of-day" class="time">Día</p>
+          <div class="top-buttons">
+            <button type="button" id="btn-album" class="btn small">Álbum de cariño</button>
+            <button type="button" id="btn-pause" class="btn small">Pausa (P)</button>
+          </div>
+        </div>
+        <div class="game-layout">
+          <div class="stage">
+            <canvas
+              id="game-canvas"
+              tabindex="0"
+              aria-label="Escenario del juego. Usa las flechas para mover a Pan y los números para cuidarla."
+              role="img"
+            ></canvas>
+          </div>
+          <aside class="hud" aria-label="Estado de Pan">
+            <h2 class="hud-title">Necesidades</h2>
+            <ul id="needs" class="needs"></ul>
+            <h2 class="hud-title">Quién cuida</h2>
+            <div
+              id="humans"
+              class="humans"
+              role="group"
+              aria-label="Elegir persona que cuida"
+            ></div>
+          </aside>
+        </div>
+        <div class="actions" role="group" aria-label="Acciones de cuidado">
+          <button type="button" class="btn action" data-action="feed">
+            <kbd>1</kbd> <span aria-hidden="true">🍖</span> Comer
+          </button>
+          <button type="button" class="btn action" data-action="water">
+            <kbd>2</kbd> <span aria-hidden="true">💧</span> Agua
+          </button>
+          <button type="button" class="btn action" data-action="walk">
+            <kbd>3</kbd> <span aria-hidden="true">🦮</span> Pasear
+          </button>
+          <button type="button" class="btn action" data-action="play">
+            <kbd>4</kbd> <span aria-hidden="true">🎾</span> Jugar
+          </button>
+          <button type="button" class="btn action" data-action="sleep">
+            <kbd>5</kbd> <span aria-hidden="true">😴</span> Dormir
+          </button>
+          <button type="button" class="btn action" data-action="social">
+            <kbd>6</kbd> <span aria-hidden="true">🐕</span> Saludar
+          </button>
+          <button type="button" class="btn action" data-action="travel" id="btn-travel">
+            <kbd>7</kbd> <span aria-hidden="true">🌳</span>
+            <span id="travel-label">Ir al parque</span>
+          </button>
+        </div>
+        <div id="dogs-panel" class="dogs-panel" hidden>
+          <h2 class="hud-title">La manada del parque</h2>
+          <div id="dogs" class="dogs"></div>
+        </div>
+        <div class="messages">
+          <p id="announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
+          <ol id="log" class="log" aria-label="Últimos mensajes"></ol>
+        </div>
+      </section>
+
+      <!-- Resumen -->
+      <section id="screen-summary" class="screen" aria-labelledby="title-summary" hidden>
+        <div class="panel">
+          <h1 id="title-summary">Resumen de la sesión</h1>
+          <dl class="summary">
+            <dt>Puntos de esta sesión</dt>
+            <dd id="sum-points">0</dd>
+            <dt>Puntaje total</dt>
+            <dd id="sum-total">0</dd>
+            <dt>Lengüetazos recibidos</dt>
+            <dd id="sum-licks">0</dd>
+          </dl>
+          <h2>Hitos desbloqueados</h2>
+          <ul id="sum-milestones"></ul>
+          <h2>Consejo de cuidado</h2>
+          <p id="sum-tip" class="tip"></p>
+          <p class="footnote">Este juego no reemplaza el consejo de un médico veterinario.</p>
+          <button type="button" class="btn primary" data-back-start>Volver al inicio</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Pausa -->
+    <dialog id="dialog-pause" aria-labelledby="title-pause">
+      <h2 id="title-pause">Pausa</h2>
+      <p>El tiempo no corre mientras estás en pausa. Pan te espera tranquila.</p>
+      <div class="menu">
+        <button type="button" id="btn-resume" class="btn primary">Continuar</button>
+        <button type="button" class="btn" data-open-options>Opciones</button>
+        <button type="button" id="btn-end" class="btn">Terminar sesión</button>
+      </div>
+    </dialog>
+
+    <!-- Opciones -->
+    <dialog id="dialog-options" aria-labelledby="title-options">
+      <form method="dialog" class="options">
+        <h2 id="title-options">Opciones</h2>
+        <label
+          >Volumen de música <input type="range" id="opt-music" min="0" max="1" step="0.1"
+        /></label>
+        <label
+          >Volumen de efectos <input type="range" id="opt-sfx" min="0" max="1" step="0.1"
+        /></label>
+        <label class="check"><input type="checkbox" id="opt-muted" /> Silenciar todo</label>
+        <label
+          >Velocidad del juego
+          <select id="opt-speed">
+            <option value="normal">Normal</option>
+            <option value="slow">Lenta</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="opt-motion" /> Reducir movimiento</label>
+        <label class="check"><input type="checkbox" id="opt-contrast" /> Alto contraste</label>
+        <label
+          >Tamaño del texto
+          <select id="opt-text">
+            <option value="normal">Normal</option>
+            <option value="large">Grande</option>
+            <option value="xlarge">Muy grande</option>
+          </select>
+        </label>
+        <button type="submit" class="btn primary">Cerrar</button>
+      </form>
+    </dialog>
+
+    <!-- Álbum -->
+    <dialog id="dialog-album" aria-labelledby="title-album">
+      <h2 id="title-album">Álbum de cariño</h2>
+      <ul id="album-list" class="album"></ul>
+      <form method="dialog"><button type="submit" class="btn primary">Cerrar</button></form>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
