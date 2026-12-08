@@ -28,6 +28,7 @@ import {
   playOutcome,
   playPoints,
   sleepPoints,
+  walkPoints,
   waterPoints,
   zeroPenalty,
 } from './scoring';
@@ -35,10 +36,12 @@ import {
   HUMAN_IDS,
   type Action,
   type Activity,
+  type DogState,
   type GameEvent,
   type GameState,
   type HumanId,
   type Result,
+  type SocialKind,
   type StepInput,
 } from './types';
 
@@ -190,9 +193,12 @@ function completeActivity(state: GameState, events: GameEvent[]): GameState {
   if (activity === 'walking') {
     next = { ...next, needs: applyDelta(next.needs, EFFECTS.walk) };
     if (by === 'tomas') next = { ...next, needs: applyDelta(next.needs, EFFECTS.walkLongBonus) };
-    next = withPoints(next, events, reward, 'Paseo completado');
-    next = incStat(next, 'walks', by);
-    next = care(next, events, 'tomas', by);
+    // Solo un paseo que Pan necesitaba cuenta para puntos, estadísticas y vínculo.
+    if (reward > 0) {
+      next = withPoints(next, events, reward, 'Paseo completado');
+      next = incStat(next, 'walks', by);
+      next = care(next, events, 'tomas', by);
+    }
     events.push({
       type: 'info',
       text: '¡Paseo completado! Pan volvió feliz y con la cola en alto.',
@@ -296,6 +302,17 @@ function wake(state: GameState, events: GameEvent[]): GameState {
   return withPoints(next, events, POINTS.earlyWakePenalty, 'Pan despertó antes de tiempo');
 }
 
+/**
+ * Elige con quién socializar con la tecla 6. En el parque, el perrito más cercano.
+ * Desde la casa (no se ven los perros) se prefiere uno dispuesto y que dé puntos,
+ * en vez de uno «cercano» a la posición de Pan dentro de la casa.
+ */
+function pickPartner(s: GameState, kind: SocialKind): DogState | undefined {
+  if (s.scene === 'park') return nearestDog(s.dogs, s.pan.x, s.pan.y);
+  const willing = s.dogs.filter((d) => willingness(d, kind, s.needs).ok);
+  return willing.find((d) => d.socialReady <= 0) ?? willing[0] ?? s.dogs[0];
+}
+
 /** Aplica una acción del jugador. */
 export function act(state: GameState, action: Action): Result {
   const events: GameEvent[] = [];
@@ -371,7 +388,14 @@ export function act(state: GameState, action: Action): Result {
       s = { ...s, scene: 'park' };
       s = moveTo(s, 120, 440);
       const seconds = human === 'tomas' ? ACTIVITY_SECONDS.walkingLong : ACTIVITY_SECONDS.walking;
-      s = startActivity(s, 'walking', seconds, POINTS.walk);
+      const reward = walkPoints(s.needs);
+      s = startActivity(s, 'walking', seconds, reward);
+      if (reward === 0) {
+        events.push({
+          type: 'tip',
+          text: 'Pan ya paseó bastante. Este paseo es por gusto y no suma puntos: revisa qué otra cosa necesita.',
+        });
+      }
       events.push(
         { type: 'info', text: `${HUMANS[human].name} le pone el arnés a Pan y salen a pasear.` },
         { type: 'sound', name: 'bark' },
@@ -389,9 +413,16 @@ export function act(state: GameState, action: Action): Result {
         break;
       }
       s = { ...s, needs: applyDelta(s.needs, EFFECTS.play) };
-      s = withPoints(s, events, playPoints(outcome), 'Juego y carreras');
       s = startActivity(s, 'playing', ACTIVITY_SECONDS.playing);
-      s = care(s, events, 'rosa');
+      if (outcome === 'notNeeded') {
+        events.push({
+          type: 'tip',
+          text: 'Pan ya hizo suficiente ejercicio; ahora necesita otra cosa. Este juego no suma puntos.',
+        });
+      } else {
+        s = withPoints(s, events, playPoints(outcome), 'Juego y carreras');
+        s = care(s, events, 'rosa');
+      }
       events.push({ type: 'sound', name: 'bark' });
       break;
     }
@@ -410,7 +441,7 @@ export function act(state: GameState, action: Action): Result {
     case 'social': {
       const dog =
         action.dog === 'nearest'
-          ? nearestDog(s.dogs, s.pan.x, s.pan.y)
+          ? pickPartner(s, action.kind)
           : s.dogs.find((d) => d.id === action.dog);
       if (!dog) break;
       const w = willingness(dog, action.kind, s.needs);

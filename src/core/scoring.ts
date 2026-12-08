@@ -34,14 +34,21 @@ export function waterPoints(needs: Needs, human: HumanId): number {
   return needs.thirst < THRESHOLDS.thirstyBelow ? specialtyPoints(POINTS.water, human) : 0;
 }
 
-export type PlayOutcome = 'ok' | 'exhausted';
+export type PlayOutcome = 'ok' | 'exhausted' | 'notNeeded';
 
 export function playOutcome(needs: Needs): PlayOutcome {
-  return needs.rest < THRESHOLDS.exhaustedBelow ? 'exhausted' : 'ok';
+  if (needs.rest < THRESHOLDS.exhaustedBelow) return 'exhausted';
+  return needs.exercise < THRESHOLDS.exerciseNeededBelow ? 'ok' : 'notNeeded';
 }
 
 export function playPoints(outcome: PlayOutcome): number {
-  return outcome === 'exhausted' ? POINTS.exhaustedPlayPenalty : POINTS.play;
+  if (outcome === 'exhausted') return POINTS.exhaustedPlayPenalty;
+  return outcome === 'ok' ? POINTS.play : 0;
+}
+
+/** El paseo da puntos solo si Pan lo necesita (como la comida y el agua). */
+export function walkPoints(needs: Needs): number {
+  return needs.walk < THRESHOLDS.walkNeededBelow ? POINTS.walk : 0;
 }
 
 export function sleepPoints(needs: Needs): number {

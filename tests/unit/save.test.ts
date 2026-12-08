@@ -11,6 +11,7 @@ import {
   loadGame,
   SAVE_KEY,
   saveGame,
+  migrate,
   serialize,
   sha256Hex,
   type KeyValueStore,
@@ -60,6 +61,24 @@ describe('persistence', () => {
       b.toString(16).padStart(2, '0'),
     ).join('');
     expect(sha256Hex(text)).toBe(expected);
+  });
+
+  it('un guardado antiguo con una siesta en curso se carga con Pan libre (sin doble conteo)', async () => {
+    const old = JSON.parse(JSON.stringify(createInitialState()));
+    old.pan.activity = 'sleeping';
+    old.pan.activityLeft = 5;
+    old.pan.activityTotal = 20;
+    delete old.pan.by;
+    delete old.pan.reward;
+    const data = JSON.stringify(old);
+    const r = await deserialize(JSON.stringify({ version: 1, checksum: sha256Hex(data), data }));
+    expect(r.status).toBe('ok');
+    if (r.status === 'ok') {
+      expect(r.state.pan.activity).toBe('idle');
+      expect(r.state.pan.activityTotal).toBe(0);
+    }
+    expect(migrate(null)).toBeNull();
+    expect(migrate({ score: 1 })).toEqual({ score: 1 });
   });
 
   it('carga guardados anteriores sin los campos nuevos', async () => {

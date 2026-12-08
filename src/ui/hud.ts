@@ -180,7 +180,10 @@ export class Hud {
       if (!node) continue;
       const parts = [`Energía ${Math.round(dog.energy)}`];
       if (dog.id === 'luna') {
-        parts.push(`Confianza ${Math.floor(dog.trust)}/${DOGS.luna.trustForRun}`);
+        const goal = DOGS.luna.trustForRun;
+        parts.push(
+          dog.trust >= goal ? 'Confianza máxima' : `Confianza ${Math.floor(dog.trust)}/${goal}`,
+        );
       }
       parts.push(dog.cooldown > 0 ? `Descansa ${Math.ceil(dog.cooldown)} s` : 'Disponible');
       parts.push(dog.socialReady > 0 ? `Puntos en ${Math.ceil(dog.socialReady)} s` : 'Da puntos');

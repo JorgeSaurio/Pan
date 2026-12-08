@@ -116,6 +116,21 @@ export function serialize(state: GameState): string {
 export type LoadResult =
   { status: 'ok'; state: GameState } | { status: 'empty' } | { status: 'corrupt'; reason: string };
 
+/**
+ * Migra guardados anteriores a 402b407 (sin pan.by). Ese código acreditaba siestas y vínculo
+ * al EMPEZAR la actividad, así que una actividad en curso se carga terminada (Pan libre),
+ * para no volver a acreditarla al completarse.
+ */
+export function migrate(inner: unknown): unknown {
+  if (typeof inner !== 'object' || inner === null) return inner;
+  const pan = (inner as { pan?: unknown }).pan;
+  if (typeof pan !== 'object' || pan === null || 'by' in pan) return inner;
+  return {
+    ...inner,
+    pan: { ...pan, activity: 'idle', activityLeft: 0, activityTotal: 0, partner: null },
+  };
+}
+
 export function deserialize(raw: string | null): LoadResult {
   if (raw === null || raw === '') return { status: 'empty' };
   if (raw.length > MAX_SAVE_BYTES * 2) return { status: 'corrupt', reason: 'tamaño excesivo' };
@@ -136,7 +151,7 @@ export function deserialize(raw: string | null): LoadResult {
   } catch {
     return { status: 'corrupt', reason: 'datos internos inválidos' };
   }
-  const state = gameStateSchema.safeParse(inner);
+  const state = gameStateSchema.safeParse(migrate(inner));
   if (!state.success) return { status: 'corrupt', reason: 'datos fuera de rango' };
   return { status: 'ok', state: state.data };
 }

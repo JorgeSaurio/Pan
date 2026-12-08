@@ -15,12 +15,14 @@ export interface ViewOptions {
 
 /** Dibuja el estado del juego en un canvas. No modifica el estado. */
 export class Renderer {
+  /** Amplitud máxima del vaivén de Pan al correr. */
+  static readonly MAX_SWING = 120;
   readonly effects = new Effects();
   private readonly ctx: CanvasRenderingContext2D;
   private zzzTimer = 0;
   private lastDogX = new Map<string, number>();
   /** Última posición dibujada de Pan (incluye el vaivén al correr). */
-  private drawnPan: { x: number; y: number } | null = null;
+  private drawnPan: { x: number; y: number; scene: GameState['scene'] } | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext('2d');
@@ -76,13 +78,13 @@ export class Renderer {
     const running =
       pan.activity === 'playing' || pan.activity === 'walking' || pan.activity === 'socializing';
     // Vaivén al correr: más corto en casa (hay muebles) y siempre dentro del lienzo.
-    const swing = state.scene === 'house' ? 60 : 120;
+    const swing = state.scene === 'house' ? Renderer.MAX_SWING / 2 : Renderer.MAX_SWING;
     const runOffset =
       running && !view.reducedMotion && pan.activity !== 'socializing'
         ? Math.sin(t * 1.5) * swing
         : 0;
     const drawX = Math.min(WORLD.width - 40, Math.max(40, pan.x + runOffset));
-    this.drawnPan = { x: drawX, y: pan.y };
+    this.drawnPan = { x: drawX, y: pan.y, scene: state.scene };
     drawables.push({
       y: pan.y,
       draw: () => {
@@ -134,7 +136,20 @@ export class Renderer {
 
   /** Posición en pantalla de Pan (la que se ve), para lanzar efectos sobre ella. */
   panAnchor(state: GameState): { x: number; y: number } {
-    const at = this.drawnPan ?? { x: state.pan.x, y: state.pan.y };
-    return { x: at.x, y: at.y - 120 };
+    const d = this.drawnPan;
+    // Si Pan se teletransportó (cambio de escena o salto mayor que el vaivén), usar el estado nuevo.
+    const stale =
+      !d ||
+      d.scene !== state.scene ||
+      Math.abs(d.x - state.pan.x) > Renderer.MAX_SWING + 1 ||
+      Math.abs(d.y - state.pan.y) > 1;
+    const x = stale ? Math.min(WORLD.width - 40, Math.max(40, state.pan.x)) : d.x;
+    return { x, y: state.pan.y - 120 };
+  }
+
+  /** Olvida lo dibujado en la partida anterior. */
+  reset(): void {
+    this.drawnPan = null;
+    this.effects.clear();
   }
 }

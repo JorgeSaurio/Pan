@@ -137,7 +137,11 @@ describe('state: socialización', () => {
   });
 
   it('socializa con el más cercano y lo sigue', () => {
-    const s = { ...createInitialState(), pan: { ...createInitialState().pan, x: 650, y: 470 } };
+    const s: GameState = {
+      ...createInitialState(),
+      scene: 'park',
+      pan: { ...createInitialState().pan, x: 650, y: 470 },
+    };
     const r = doAct(s, { type: 'social', dog: 'nearest', kind: 'play' });
     expect(r.state.pan.partner).toBe('coco');
     const later = run(r.state, 1);
@@ -210,6 +214,29 @@ describe('state: tiempo, vínculo y límites', () => {
 });
 
 describe('regresiones de la auditoría', () => {
+  it('la tecla 6 desde casa elige un perrito dispuesto y que dé puntos', () => {
+    const s = createInitialState();
+    const busy = {
+      ...s,
+      dogs: s.dogs.map((d) => (d.id === 'toby' ? { ...d, socialReady: 30 } : d)),
+    };
+    const r = doAct(busy, { type: 'social', dog: 'nearest', kind: 'play' }).state;
+    // Toby no da puntos y Luna no juega sin confianza: queda Coco.
+    expect(r.pan.partner).toBe('coco');
+    expect(r.scene).toBe('park');
+  });
+
+  it('pasear o jugar sin necesitarlo no suma puntos ni vínculo', () => {
+    const full = withNeeds({ walk: 95, exercise: 95 });
+    const play = doAct(full, { type: 'play' });
+    expect(play.state.score).toBe(0);
+    expect(play.state.bonds.sofia).toBe(0);
+    expect(play.events.some((e) => e.type === 'tip')).toBe(true);
+    const walked = run(doAct(full, { type: 'walk' }).state, ACTIVITY_SECONDS.walking + 0.5);
+    expect(walked.stats.walks.sofia).toBe(0);
+    expect(walked.bonds.sofia).toBe(0);
+  });
+
   it('saludar en rotación no permite farmear puntos', () => {
     let s = createInitialState();
     for (let i = 0; i < 20; i++) {

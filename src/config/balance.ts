@@ -73,6 +73,9 @@ export const THRESHOLDS = {
   hungryBelow: 70,
   overfedAbove: 90,
   thirstyBelow: 70,
+  /** Pasear o jugar solo da puntos si Pan lo necesita (barra bajo este valor). */
+  walkNeededBelow: 70,
+  exerciseNeededBelow: 70,
   tiredBelow: 40,
   /** Con descanso igual o superior, Pan no se duerme. */
   sleepyBelow: 85,

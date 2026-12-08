@@ -194,7 +194,7 @@ function startGame(initial: GameState): void {
   paused = false;
   inGame = true;
   autosaveTimer = 0;
-  renderer.effects.clear();
+  renderer.reset();
   hud.clearLog();
   hud.update(state);
   showScreen('screen-game');
