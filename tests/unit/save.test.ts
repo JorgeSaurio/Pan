@@ -42,10 +42,38 @@ const brokenStore: KeyValueStore = {
 };
 
 describe('persistence', () => {
-  it('sha256 conocido', async () => {
-    expect(await sha256Hex('abc')).toBe(
+  it('sha256 síncrono coincide con vectores de prueba conocidos', () => {
+    expect(sha256Hex('abc')).toBe(
       'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
     );
+    expect(sha256Hex('')).toBe('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+    // Mensaje de varios bloques (FIPS 180-2, ejemplo 2).
+    expect(sha256Hex('abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq')).toBe(
+      '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1',
+    );
+  });
+
+  it('sha256 síncrono coincide con Web Crypto en textos con tildes y emojis', async () => {
+    const text = JSON.stringify({ texto: 'Pan está feliz 🐶 ñandú', n: 'x'.repeat(200) });
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    const expected = Array.from(new Uint8Array(digest), (b) =>
+      b.toString(16).padStart(2, '0'),
+    ).join('');
+    expect(sha256Hex(text)).toBe(expected);
+  });
+
+  it('carga guardados anteriores sin los campos nuevos', async () => {
+    const old = JSON.parse(JSON.stringify(createInitialState()));
+    delete old.pan.by;
+    delete old.pan.reward;
+    for (const d of old.dogs) delete d.socialReady;
+    const data = JSON.stringify(old);
+    const r = await deserialize(JSON.stringify({ version: 1, checksum: sha256Hex(data), data }));
+    expect(r.status).toBe('ok');
+    if (r.status === 'ok') {
+      expect(r.state.pan.by).toBe('sofia');
+      expect(r.state.dogs.every((d) => d.socialReady === 0)).toBe(true);
+    }
   });
 
   it('guarda y carga un estado válido', async () => {

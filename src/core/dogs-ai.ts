@@ -10,9 +10,39 @@ export const DOG_INFO: Record<DogId, { name: string; trait: string }> = {
 
 export function createDogs(): DogState[] {
   return [
-    { id: 'toby', x: 200, y: 430, targetX: 200, targetY: 430, energy: 100, cooldown: 0, trust: 0 },
-    { id: 'luna', x: 820, y: 370, targetX: 820, targetY: 370, energy: 100, cooldown: 0, trust: 0 },
-    { id: 'coco', x: 650, y: 470, targetX: 650, targetY: 470, energy: 70, cooldown: 0, trust: 0 },
+    {
+      id: 'toby',
+      x: 200,
+      y: 430,
+      targetX: 200,
+      targetY: 430,
+      energy: 100,
+      cooldown: 0,
+      trust: 0,
+      socialReady: 0,
+    },
+    {
+      id: 'luna',
+      x: 820,
+      y: 370,
+      targetX: 820,
+      targetY: 370,
+      energy: 100,
+      cooldown: 0,
+      trust: 0,
+      socialReady: 0,
+    },
+    {
+      id: 'coco',
+      x: 650,
+      y: 470,
+      targetX: 650,
+      targetY: 470,
+      energy: 70,
+      cooldown: 0,
+      trust: 0,
+      socialReady: 0,
+    },
   ];
 }
 
@@ -132,6 +162,7 @@ export function updateDogs(
       targetY,
       energy: Math.min(DOGS.energyMax, dog.energy + DOGS.energyRecoveryPerSecond * dt),
       cooldown: Math.max(0, dog.cooldown - dt),
+      socialReady: Math.max(0, dog.socialReady - dt),
     };
   });
   return { dogs: next, seed: s };

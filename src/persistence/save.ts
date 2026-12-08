@@ -1,9 +1,12 @@
 import { z } from 'zod';
 import type { GameState } from '../core/types';
+import { sha256Hex } from './sha256';
+
+export { sha256Hex };
 
 /**
  * Guardado local validado.
- * El checksum SHA-256 detecta corrupción accidental (datos truncados o editados por error).
+ * El checksum SHA-256 (síncrono, ver sha256.ts) detecta corrupción accidental (datos truncados o editados por error).
  * NO protege contra trampas deliberadas: todo ocurre en el cliente y cualquiera puede recalcularlo.
  */
 
@@ -29,6 +32,8 @@ const dogSchema = z.object({
   energy: need,
   cooldown: nonNeg,
   trust: z.number().finite().min(0).max(10),
+  // Campos agregados después: con valor por defecto, los guardados anteriores siguen cargando.
+  socialReady: nonNeg.default(0),
 });
 
 export const gameStateSchema = z.object({
@@ -61,6 +66,8 @@ export const gameStateSchema = z.object({
     activityTotal: nonNeg,
     partner: dogEnum.nullable(),
     lickLeft: nonNeg,
+    by: humanEnum.default('sofia'),
+    reward: count.default(0),
   }),
   dogs: z.array(dogSchema).length(3),
   dayPhase: z.number().finite().min(0).max(1),
@@ -100,22 +107,16 @@ const envelopeSchema = z.object({
   data: z.string().max(MAX_SAVE_BYTES),
 });
 
-export async function sha256Hex(text: string): Promise<string> {
-  const bytes = new TextEncoder().encode(text);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-export async function serialize(state: GameState): Promise<string> {
+export function serialize(state: GameState): string {
   const data = JSON.stringify(state);
-  const checksum = await sha256Hex(data);
+  const checksum = sha256Hex(data);
   return JSON.stringify({ version: SCHEMA_VERSION, checksum, data });
 }
 
 export type LoadResult =
   { status: 'ok'; state: GameState } | { status: 'empty' } | { status: 'corrupt'; reason: string };
 
-export async function deserialize(raw: string | null): Promise<LoadResult> {
+export function deserialize(raw: string | null): LoadResult {
   if (raw === null || raw === '') return { status: 'empty' };
   if (raw.length > MAX_SAVE_BYTES * 2) return { status: 'corrupt', reason: 'tamaño excesivo' };
   let parsed: unknown;
@@ -126,7 +127,7 @@ export async function deserialize(raw: string | null): Promise<LoadResult> {
   }
   const envelope = envelopeSchema.safeParse(parsed);
   if (!envelope.success) return { status: 'corrupt', reason: 'estructura o versión inválida' };
-  const checksum = await sha256Hex(envelope.data.data);
+  const checksum = sha256Hex(envelope.data.data);
   if (checksum !== envelope.data.checksum)
     return { status: 'corrupt', reason: 'checksum no coincide' };
   let inner: unknown;
@@ -147,23 +148,24 @@ export interface KeyValueStore {
   removeItem(key: string): void;
 }
 
-export async function saveGame(store: KeyValueStore, state: GameState): Promise<boolean> {
+/** Guarda de forma síncrona, para que alcance a escribirse aunque la página se esté cerrando. */
+export function saveGame(store: KeyValueStore, state: GameState): boolean {
   try {
-    store.setItem(SAVE_KEY, await serialize(state));
+    store.setItem(SAVE_KEY, serialize(state));
     return true;
   } catch {
     return false;
   }
 }
 
-export async function loadGame(store: KeyValueStore): Promise<LoadResult> {
+export function loadGame(store: KeyValueStore): LoadResult {
   let raw: string | null;
   try {
     raw = store.getItem(SAVE_KEY);
   } catch {
     return { status: 'empty' };
   }
-  const result = await deserialize(raw);
+  const result = deserialize(raw);
   if (result.status === 'corrupt') {
     try {
       store.removeItem(SAVE_KEY);

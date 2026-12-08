@@ -87,4 +87,31 @@ test.describe('Pan y su manada', () => {
     await page.getByRole('button', { name: 'Continuar partida' }).click();
     await expect.poll(() => score(page)).toBeGreaterThan(0);
   });
+
+  test('nueva partida pide confirmación si hay un guardado', async ({ page }) => {
+    await newGame(page);
+    await page.keyboard.press('1');
+    await expect.poll(() => score(page)).toBeGreaterThan(0);
+    await page.keyboard.press('p');
+    await page.getByRole('button', { name: 'Terminar sesión' }).click();
+    await page.getByRole('button', { name: 'Volver al inicio' }).click();
+    await page.getByRole('button', { name: 'Nueva partida' }).click();
+    const dialog = page.getByRole('dialog', { name: '¿Empezar una partida nueva?' });
+    await expect(dialog).toBeVisible();
+    await page.getByRole('button', { name: 'Mejor no, volver' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('#screen-start')).toBeVisible();
+    await page.getByRole('button', { name: 'Nueva partida' }).click();
+    await page.getByRole('button', { name: 'Sí, empezar de nuevo' }).click();
+    await expect(page.locator('#screen-game')).toBeVisible();
+    await expect.poll(() => score(page)).toBe(0);
+  });
+
+  test('el panel de la manada explica el estado de cada perrito', async ({ page }) => {
+    await newGame(page);
+    await page.keyboard.press('7');
+    await expect(page.locator('#dogs-panel')).toBeVisible();
+    await expect(page.locator('#dogs')).toContainText('Confianza 0/4');
+    await expect(page.locator('#dogs')).toContainText('Da puntos');
+  });
 });

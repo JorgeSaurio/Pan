@@ -78,15 +78,22 @@ function applyOptions(): void {
   saveOptions(store, options);
 }
 
-async function persist(): Promise<void> {
-  if (state) await saveGame(store, state);
+let saveWarned = false;
+/** Guardado síncrono: alcanza a escribirse aunque la página se esté cerrando. */
+function persist(): void {
+  if (!state) return;
+  if (!saveGame(store, state) && !saveWarned) {
+    saveWarned = true;
+    hud.saveWarning();
+    hud.flush();
+  }
 }
 
 /* ---------- Eventos del núcleo → presentación ---------- */
 
 function handleEvents(events: GameEvent[]): void {
   if (!state) return;
-  const anchor = Renderer.panAnchor(state);
+  const anchor = renderer.panAnchor(state);
   for (const e of events) {
     switch (e.type) {
       case 'points':
@@ -128,6 +135,7 @@ function dispatch(action: Action): void {
   state = r.state;
   handleEvents(r.events);
   hud.update(state);
+  hud.flush();
 }
 
 function onCommand(c: Command): void {
@@ -137,6 +145,7 @@ function onCommand(c: Command): void {
     setMutedCheckbox(options.muted);
     applyOptions();
     hud.message(options.muted ? 'Sonido silenciado.' : 'Sonido activado.');
+    hud.flush();
   } else dispatch(c.action);
 }
 
@@ -154,10 +163,11 @@ function frame(now: number): void {
     state = r.state;
     handleEvents(r.events);
     hud.update(state);
+    hud.flush();
     autosaveTimer += dt;
     if (autosaveTimer >= AUTOSAVE_SECONDS) {
       autosaveTimer = 0;
-      void persist();
+      persist();
     }
     heartTimer += dt;
     if (
@@ -166,7 +176,7 @@ function frame(now: number): void {
       bondLevel(state.bonds[state.activeHuman]) >= 3
     ) {
       heartTimer = 0;
-      const a = Renderer.panAnchor(state);
+      const a = renderer.panAnchor(state);
       renderer.effects.hearts(a.x, a.y, 2);
     }
   }
@@ -194,6 +204,7 @@ function startGame(initial: GameState): void {
   canvas.focus();
   const h = HUMANS[initial.activeHuman];
   hud.message(`¡Hola! Hoy cuida ${h.name}. «${h.lines[0] ?? ''}»`);
+  hud.flush();
   lastFrame = performance.now();
   requestAnimationFrame(frame);
 }
@@ -203,7 +214,7 @@ function pause(): void {
   paused = true;
   keyboard.reset();
   audio.stopMusic();
-  void persist();
+  persist();
   if (!pauseDialog.open) pauseDialog.showModal();
 }
 
@@ -215,9 +226,9 @@ function resume(): void {
   canvas.focus();
 }
 
-async function endSession(): Promise<void> {
+function endSession(): void {
   if (!state) return;
-  await persist();
+  persist();
   inGame = false;
   keyboard.enabled = false;
   audio.stopMusic();
@@ -274,14 +285,14 @@ function startHero(): void {
 
 /* ---------- Conexión de la interfaz ---------- */
 
-async function init(): Promise<void> {
+function init(): void {
   applyOptions();
   bindOptions(options, (o) => {
     options = o;
     applyOptions();
   });
 
-  const loaded = await loadGame(store);
+  const loaded = loadGame(store);
   const continueBtn = byId<HTMLButtonElement>('btn-continue');
   const notice = byId('save-notice');
   if (loaded.status === 'ok') continueBtn.disabled = false;
@@ -291,12 +302,23 @@ async function init(): Promise<void> {
       'Tu partida guardada estaba dañada y se descartó para evitar errores. Puedes empezar una nueva sin problema.';
   }
 
-  byId('btn-new').addEventListener('click', () => {
+  const newGame = (): void => {
     notice.hidden = true;
     startGame(createInitialState(Math.floor(Math.random() * 1e9)));
+  };
+  // Si hay una partida guardada, pedir confirmación antes de sobrescribirla.
+  const confirmDialog = byId<HTMLDialogElement>('dialog-confirm-new');
+  byId('btn-new').addEventListener('click', () => {
+    if (continueBtn.disabled) newGame();
+    else confirmDialog.showModal();
   });
-  continueBtn.addEventListener('click', async () => {
-    const r = await loadGame(store);
+  byId('btn-confirm-new').addEventListener('click', () => {
+    confirmDialog.close();
+    newGame();
+  });
+  byId('btn-cancel-new').addEventListener('click', () => confirmDialog.close());
+  continueBtn.addEventListener('click', () => {
+    const r = loadGame(store);
     if (r.status === 'ok') startGame(r.state);
     else {
       continueBtn.disabled = true;
@@ -306,8 +328,8 @@ async function init(): Promise<void> {
   });
   byId('btn-instructions').addEventListener('click', () => showScreen('screen-instructions'));
   for (const b of document.querySelectorAll('[data-back-start]')) {
-    b.addEventListener('click', async () => {
-      byId<HTMLButtonElement>('btn-continue').disabled = (await loadGame(store)).status !== 'ok';
+    b.addEventListener('click', () => {
+      byId<HTMLButtonElement>('btn-continue').disabled = loadGame(store).status !== 'ok';
       showScreen('screen-start');
     });
   }
@@ -320,7 +342,7 @@ async function init(): Promise<void> {
     e.preventDefault();
     resume();
   });
-  byId('btn-end').addEventListener('click', () => void endSession());
+  byId('btn-end').addEventListener('click', endSession);
   byId('btn-album').addEventListener('click', () => {
     if (!state) return;
     hud.renderAlbum(state);
@@ -341,4 +363,4 @@ async function init(): Promise<void> {
   showScreen('screen-start');
 }
 
-void init();
+init();

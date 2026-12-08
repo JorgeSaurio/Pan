@@ -1,6 +1,7 @@
 import {
   ACTIVITY_SECONDS,
   DAY_LENGTH_SECONDS,
+  DOGS,
   EFFECTS,
   INITIAL_NEEDS,
   POINTS,
@@ -66,6 +67,8 @@ export function createInitialState(seed = 12345): GameState {
       activityTotal: 0,
       partner: null,
       lickLeft: 0,
+      by: 'sofia',
+      reward: 0,
     },
     dogs: createDogs(),
     dayPhase: 0.1,
@@ -98,21 +101,40 @@ function withPoints(
   return { ...state, score: addScore(state.score, delta) };
 }
 
-function startActivity(state: GameState, activity: Activity, seconds: number): GameState {
+/** Inicia una actividad, recordando quién la empezó y los puntos que dará al completarse. */
+function startActivity(
+  state: GameState,
+  activity: Activity,
+  seconds: number,
+  reward = 0,
+): GameState {
   return {
     ...state,
-    pan: { ...state.pan, activity, activityLeft: seconds, activityTotal: seconds },
+    pan: {
+      ...state.pan,
+      activity,
+      activityLeft: seconds,
+      activityTotal: seconds,
+      by: state.activeHuman,
+      reward,
+    },
   };
 }
 
+const clampX = (x: number): number => Math.min(WORLD.width - 40, Math.max(40, x));
+
 function moveTo(state: GameState, x: number, y: number): GameState {
   const facing: 1 | -1 = x >= state.pan.x ? 1 : -1;
-  return { ...state, pan: { ...state.pan, x, y, facing } };
+  return { ...state, pan: { ...state.pan, x: clampX(x), y, facing } };
 }
 
-/** Registra un cuidado del humano activo: sube el vínculo y quizá provoca un lengüetazo. */
-function care(state: GameState, events: GameEvent[], specialty: HumanId): GameState {
-  const human = state.activeHuman;
+/** Registra un cuidado: sube el vínculo con esa persona y quizá provoca un lengüetazo. */
+function care(
+  state: GameState,
+  events: GameEvent[],
+  specialty: HumanId,
+  human: HumanId = state.activeHuman,
+): GameState {
   const careCount = state.stats.careActions[human] + 1;
   const { bond, lick } = gainBond(state.bonds[human], specialty === human, careCount);
   let next: GameState = {
@@ -151,24 +173,34 @@ function finalize(state: GameState, events: GameEvent[]): Result {
   return { state: { ...state, milestones: [...state.milestones, ...unlocked] }, events };
 }
 
+/** Cierra la actividad: lo que se acredita va a quien la empezó, no a quien cuida ahora. */
 function completeActivity(state: GameState, events: GameEvent[]): GameState {
-  const activity = state.pan.activity;
+  const { activity, by, reward } = state.pan;
   let next: GameState = {
     ...state,
-    pan: { ...state.pan, activity: 'idle', activityLeft: 0, activityTotal: 0, partner: null },
+    pan: {
+      ...state.pan,
+      activity: 'idle',
+      activityLeft: 0,
+      activityTotal: 0,
+      partner: null,
+      reward: 0,
+    },
   };
   if (activity === 'walking') {
-    const long = state.activeHuman === 'tomas';
     next = { ...next, needs: applyDelta(next.needs, EFFECTS.walk) };
-    if (long) next = { ...next, needs: applyDelta(next.needs, EFFECTS.walkLongBonus) };
-    next = withPoints(next, events, POINTS.walk, 'Paseo completado');
-    next = incStat(next, 'walks', state.activeHuman);
-    next = care(next, events, 'tomas');
+    if (by === 'tomas') next = { ...next, needs: applyDelta(next.needs, EFFECTS.walkLongBonus) };
+    next = withPoints(next, events, reward, 'Paseo completado');
+    next = incStat(next, 'walks', by);
+    next = care(next, events, 'tomas', by);
     events.push({
       type: 'info',
       text: '¡Paseo completado! Pan volvió feliz y con la cola en alto.',
     });
   } else if (activity === 'sleeping') {
+    next = withPoints(next, events, reward, 'Siesta reparadora');
+    next = incStat(next, 'naps', by);
+    next = care(next, events, 'rosa', by);
     events.push({ type: 'info', text: 'Pan despertó descansada y estirándose.' });
   }
   return next;
@@ -219,7 +251,11 @@ export function step(state: GameState, dt: number, input: StepInput): Result {
     if (pan.activity === 'socializing' && pan.partner) {
       const partner = next.dogs.find((d) => d.id === pan.partner);
       if (partner) {
-        pan = { ...next.pan, x: partner.x - 50 * next.pan.facing, y: partner.y };
+        pan = {
+          ...next.pan,
+          x: clampX(partner.x - DOGS.partnerGap * next.pan.facing),
+          y: partner.y,
+        };
         next = { ...next, pan };
       }
     }
@@ -255,7 +291,7 @@ function wake(state: GameState, events: GameEvent[]): GameState {
   });
   const next: GameState = {
     ...state,
-    pan: { ...state.pan, activity: 'idle', activityLeft: 0, activityTotal: 0 },
+    pan: { ...state.pan, activity: 'idle', activityLeft: 0, activityTotal: 0, reward: 0 },
   };
   return withPoints(next, events, POINTS.earlyWakePenalty, 'Pan despertó antes de tiempo');
 }
@@ -285,8 +321,6 @@ export function act(state: GameState, action: Action): Result {
   const human = s.activeHuman;
   switch (action.type) {
     case 'feed': {
-      s = { ...s, scene: 'house' };
-      s = moveTo(s, HOUSE_SPOTS.bowl.x + 40, HOUSE_SPOTS.bowl.y);
       const outcome = feedOutcome(s.needs);
       if (outcome === 'overfed') {
         events.push(
@@ -303,6 +337,7 @@ export function act(state: GameState, action: Action): Result {
         });
         break;
       }
+      s = moveTo({ ...s, scene: 'house' }, HOUSE_SPOTS.bowl.x + 40, HOUSE_SPOTS.bowl.y);
       s = { ...s, needs: applyDelta(s.needs, EFFECTS.feed) };
       s = withPoints(s, events, feedPoints(outcome, human), 'Comida a su hora');
       s = startActivity(s, 'eating', ACTIVITY_SECONDS.eating);
@@ -312,8 +347,6 @@ export function act(state: GameState, action: Action): Result {
       break;
     }
     case 'water': {
-      s = { ...s, scene: 'house' };
-      s = moveTo(s, HOUSE_SPOTS.water.x + 40, HOUSE_SPOTS.water.y);
       const pts = waterPoints(s.needs, human);
       if (pts === 0) {
         events.push({
@@ -322,6 +355,7 @@ export function act(state: GameState, action: Action): Result {
         });
         break;
       }
+      s = moveTo({ ...s, scene: 'house' }, HOUSE_SPOTS.water.x + 40, HOUSE_SPOTS.water.y);
       s = { ...s, needs: applyDelta(s.needs, EFFECTS.water) };
       s = withPoints(s, events, pts, 'Agua fresca');
       s = startActivity(s, 'drinking', ACTIVITY_SECONDS.drinking);
@@ -337,7 +371,7 @@ export function act(state: GameState, action: Action): Result {
       s = { ...s, scene: 'park' };
       s = moveTo(s, 120, 440);
       const seconds = human === 'tomas' ? ACTIVITY_SECONDS.walkingLong : ACTIVITY_SECONDS.walking;
-      s = startActivity(s, 'walking', seconds);
+      s = startActivity(s, 'walking', seconds, POINTS.walk);
       events.push(
         { type: 'info', text: `${HUMANS[human].name} le pone el arnés a Pan y salen a pasear.` },
         { type: 'sound', name: 'bark' },
@@ -362,22 +396,18 @@ export function act(state: GameState, action: Action): Result {
       break;
     }
     case 'sleep': {
-      s = { ...s, scene: 'house' };
-      s = moveTo(s, HOUSE_SPOTS.bed.x, HOUSE_SPOTS.bed.y);
-      if (s.needs.rest >= 85) {
+      if (s.needs.rest >= THRESHOLDS.sleepyBelow) {
         events.push({ type: 'info', text: 'Pan no tiene sueño ahora. Prefiere jugar un rato.' });
         break;
       }
-      s = withPoints(s, events, sleepPoints(s.needs), 'Siesta reparadora');
+      s = moveTo({ ...s, scene: 'house' }, HOUSE_SPOTS.bed.x, HOUSE_SPOTS.bed.y);
       const seconds = human === 'rosa' ? ACTIVITY_SECONDS.sleepingFast : ACTIVITY_SECONDS.sleeping;
-      s = startActivity(s, 'sleeping', seconds);
-      s = incStat(s, 'naps', human);
-      s = care(s, events, 'rosa');
+      // Puntos, siesta y vínculo se acreditan solo si duerme hasta el final.
+      s = startActivity(s, 'sleeping', seconds, sleepPoints(s.needs));
       events.push({ type: 'sound', name: 'yawn' });
       break;
     }
     case 'social': {
-      s = { ...s, scene: 'park' };
       const dog =
         action.dog === 'nearest'
           ? nearestDog(s.dogs, s.pan.x, s.pan.y)
@@ -388,6 +418,8 @@ export function act(state: GameState, action: Action): Result {
         events.push({ type: 'tip', text: w.tip }, { type: 'sound', name: 'soft-no' });
         break;
       }
+      s = { ...s, scene: 'park' };
+      const earnsPoints = dog.socialReady <= 0;
       const effect =
         action.kind === 'greet'
           ? EFFECTS.socialGreet
@@ -397,19 +429,34 @@ export function act(state: GameState, action: Action): Result {
       s = {
         ...s,
         needs: applyDelta(s.needs, effect),
-        dogs: s.dogs.map((d) => (d.id === dog.id ? applyInteraction(d, action.kind) : d)),
+        dogs: s.dogs.map((d) =>
+          d.id === dog.id
+            ? {
+                ...applyInteraction(d, action.kind),
+                socialReady: earnsPoints ? DOGS.socialPointsCooldown : d.socialReady,
+              }
+            : d,
+        ),
         stats: {
           ...s.stats,
           socials: s.stats.socials + 1,
           dogsMet: { ...s.stats.dogsMet, [dog.id]: true },
         },
       };
-      s = moveTo(s, dog.x - 50, dog.y);
+      s = moveTo(s, dog.x - DOGS.partnerGap, dog.y);
       s = { ...s, pan: { ...s.pan, partner: dog.id, facing: 1 } };
       s = startActivity(s, 'socializing', ACTIVITY_SECONDS.socializing);
       const verb =
         action.kind === 'greet' ? 'saluda a' : action.kind === 'play' ? 'juega con' : 'corre con';
-      s = withPoints(s, events, POINTS.social, `Pan ${verb} ${DOG_INFO[dog.id].name}`);
+      const name = DOG_INFO[dog.id].name;
+      if (earnsPoints) {
+        s = withPoints(s, events, POINTS.social, `Pan ${verb} ${name}`);
+      } else {
+        events.push({
+          type: 'info',
+          text: `Pan ${verb} ${name}. Ya compartieron hace poco: el cariño cuenta, aunque no sume puntos.`,
+        });
+      }
       events.push({ type: 'sound', name: 'bark' });
       break;
     }

@@ -74,6 +74,8 @@ export const THRESHOLDS = {
   overfedAbove: 90,
   thirstyBelow: 70,
   tiredBelow: 40,
+  /** Con descanso igual o superior, Pan no se duerme. */
+  sleepyBelow: 85,
   exhaustedBelow: 15,
   exemplaryAbove: 60,
 } as const;
@@ -134,6 +136,10 @@ export const DOGS = {
   energyMax: 100,
   energyRecoveryPerSecond: 2,
   cooldownSeconds: 4,
+  /** Socializar con un mismo perrito da puntos como máximo una vez en este lapso. */
+  socialPointsCooldown: 45,
+  /** Distancia a la que Pan se ubica junto al perrito. */
+  partnerGap: 50,
   cost: { greet: 5, play: 20, run: 30 },
   toby: { minEnergy: 20 },
   luna: { trustForPlay: 2, trustForRun: 4, trustMax: 10 },

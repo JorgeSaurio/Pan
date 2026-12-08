@@ -11,8 +11,8 @@ Where the original brief was ambiguous or contradictory, we chose the simplest, 
 | 5 | Energy bar | Renamed **Exercise** ("Ejercicio" in the game). It drops over time like the other bars (100 = good). | The inverted version ("rises when she doesn't run") clashed with the "all bars above 60" bonus. |
 | 6 | Hunger | The bar measures **fullness** (100 = full). "Hungry" means the bar is below 70; "overfed" means above 90. | Matches the thresholds in the brief. |
 | 7 | Actions she doesn't need | Feeding when she isn't hungry, or giving water when she isn't thirsty, **neither adds nor removes points**: it only shows a tip. Overfeeding does remove points. | Teaches without punishing too hard. |
-| 8 | Sleeping when not tired | If rest is 85 or more, Pan won't sleep. Between 40 and 85 she sleeps, but earns no points. | Prevents point farming. |
-| 9 | Waking her up | Any care action during a nap wakes her (−3) and is **not** carried out. Switching caregiver doesn't wake her. | Rule from the brief, made clearer. |
+| 8 | Sleeping when not tired | If rest is 85 or more, Pan won't sleep. Between 40 and 85 she sleeps, but earns no points. Points, the nap count and the bond are credited **only when the nap is completed**. | Prevents point farming (sleep, wake, repeat). |
+| 9 | Waking her up | Any care action during a nap wakes her (−3), credits nothing, and is **not** carried out. Switching caregiver doesn't wake her. | Rule from the brief, made clearer. |
 | 10 | Walks | Points and effects are applied **when the walk ends**. With Tomás, a walk lasts 12 s instead of 8 and restores more. | The brief says "the walk is completed". |
 | 11 | Other dogs | Toby accepts everything while he has energy. Luna needs trust: greet her twice before playing and 4 times before running. Coco never runs. Each dog waits 4 s between interactions. | Personalities from the brief. A refusal gives a tip, never a penalty. |
 | 12 | Bond and licks | Pan gives a lick when the bond crosses 15, 35, 60 and 85. At a bond of 100, one lick every 8 care actions. | Visible, finite progression. |
@@ -21,3 +21,9 @@ Where the original brief was ambiguous or contradictory, we chose the simplest, 
 | 15 | Names | The player can't type names anywhere. | Removes an input vector entirely. |
 | 16 | People | Neutral designs (no gender cues) and a range of skin tones. The names from the brief are kept. | Explicit request: people are interchangeable in shape, gender and ethnicity. |
 | 17 | Slow speed | Multiplies delta time by 0.5. | Simple, and doesn't change the balance. |
+| 18 | Socializing points | Socializing with the same dog earns points at most once every 45 s. In between, the interaction still happens (and still cheers Pan up), but a message explains it doesn't add points. The dog panel shows energy, rest time, Luna's trust and when each dog will give points again. | Greeting the three dogs in rotation used to beat every other strategy (about 200 points a minute) and contradicted the game's message. |
+| 19 | Who gets the credit | Each activity remembers who started it (`pan.by`); when it ends, stats, bond and the Tomás bonus go to that person, even if the player switched caregiver halfway. | Switching mid-walk used to move the credit to someone else. |
+| 20 | Rejected actions | Actions are validated **before** Pan moves or the scene changes. A refused action leaves everything as it was. Key `6` takes Pan to the park only if the dog accepts. | A refused action used to teleport Pan silently. |
+| 21 | Save format | New fields have defaults in the Zod schema, so older saves keep loading without bumping the schema version. | Backwards compatible. |
+| 22 | New game | If a saved game exists, "Nueva partida" asks for confirmation first. | Prevents losing progress by accident. |
+| 23 | Screen-reader announcements | Messages produced by one action or frame are announced together instead of overwriting each other. | Screen readers used to read only the last message. |

@@ -36,6 +36,10 @@ export interface PanState {
   partner: DogId | null;
   /** Segundos restantes de la animación de lengüetazo. */
   lickLeft: number;
+  /** Quién empezó la actividad en curso (se acredita a esa persona al terminar). */
+  by: HumanId;
+  /** Puntos que se otorgan solo si la actividad se completa. */
+  reward: number;
 }
 
 export interface DogState {
@@ -48,6 +52,8 @@ export interface DogState {
   cooldown: number;
   /** Solo relevante para Luna (tímida). */
   trust: number;
+  /** Segundos hasta que socializar con este perrito vuelva a dar puntos. */
+  socialReady: number;
 }
 
 export interface Stats {

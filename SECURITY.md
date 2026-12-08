@@ -13,7 +13,7 @@ Target timelines: acknowledgement within 5 business days, assessment within 15, 
 - **No backend, accounts, analytics, cookies or third parties.** No personal data is processed (GDPR, COPPA and Chile's Law 21.719 are met by design).
 - **Strict CSP** in the production build: `default-src 'self'`, no `unsafe-inline` or `unsafe-eval`, with `object-src 'none'`, `base-uri 'none'` and `form-action 'none'`.
 - **Banned APIs:** `eval`, `new Function`, `innerHTML`/`outerHTML`, `insertAdjacentHTML` and `document.write`. ESLint rules enforce this; the DOM is built with `createElement` and `textContent`.
-- **Validated saves:** each save is wrapped in an envelope with a schema version and a SHA-256 checksum (Web Crypto). The data is validated with Zod (ranges, enums and maximum length) and discarded if it fails.
+- **Validated saves:** each save is wrapped in an envelope with a schema version and a SHA-256 checksum. SHA-256 is implemented synchronously in plain TypeScript (`src/persistence/sha256.ts`, checked against the standard test vectors and Web Crypto) so a save can finish while the page is closing, and so it also works in insecure contexts (plain HTTP on a LAN IP), where `crypto.subtle` is unavailable. If saving fails, the player is told. The data is validated with Zod (ranges, enums and maximum length) and discarded if it fails.
   - ⚠️ The checksum **detects accidental corruption, not cheating**: everything runs in the browser, so anyone can recompute it.
 - **Supply chain:** a single runtime dependency (`zod`), exact versions, a committed lockfile and `npm audit` in CI. No external resources are loaded, so Subresource Integrity doesn't apply.
 - **No secrets** in the repository (`.gitignore` excludes `.env` files).

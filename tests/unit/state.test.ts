@@ -69,16 +69,25 @@ describe('state: acciones de cuidado', () => {
     expect(tired.state.score).toBe(20 + POINTS.exhaustedPlayPenalty);
   });
 
-  it('dormir cansada suma, Rosa la duerme más rápido, y despertarla antes resta', () => {
+  it('dormir cansada suma al completar la siesta, y Rosa la duerme más rápido', () => {
     const s = withNeeds({ rest: 30 });
     const r = doAct(s, { type: 'sleep' });
-    expect(r.state.score).toBe(POINTS.sleep);
+    expect(r.state.score).toBe(0);
     expect(r.state.pan.activity).toBe('sleeping');
+    const done = run(r.state, ACTIVITY_SECONDS.sleeping + 0.5);
+    expect(done.score).toBeGreaterThanOrEqual(POINTS.sleep);
+    expect(done.stats.naps.sofia).toBe(1);
     const rosa = doAct({ ...s, activeHuman: 'rosa' }, { type: 'sleep' }).state;
     expect(rosa.pan.activityTotal).toBe(ACTIVITY_SECONDS.sleepingFast);
-    const woke = doAct(r.state, { type: 'feed' });
-    expect(woke.state.pan.activity).toBe('idle');
-    expect(woke.state.score).toBe(POINTS.sleep + POINTS.earlyWakePenalty);
+  });
+
+  it('despertarla antes resta y no acredita siesta, vínculo ni puntos', () => {
+    const asleep = doAct({ ...withNeeds({ rest: 30 }), score: 10 }, { type: 'sleep' }).state;
+    const woke = doAct(asleep, { type: 'feed' }).state;
+    expect(woke.pan.activity).toBe('idle');
+    expect(woke.score).toBe(10 + POINTS.earlyWakePenalty);
+    expect(woke.stats.naps.sofia).toBe(0);
+    expect(woke.bonds.sofia).toBe(0);
   });
 
   it('dormir sin sueño no ocurre; la siesta completa restaura descanso', () => {
@@ -197,5 +206,78 @@ describe('state: tiempo, vínculo y límites', () => {
     const s = run(createInitialState(), 240, 0.5);
     expect(s.dayPhase).toBeGreaterThanOrEqual(0);
     expect(s.dayPhase).toBeLessThan(1);
+  });
+});
+
+describe('regresiones de la auditoría', () => {
+  it('saludar en rotación no permite farmear puntos', () => {
+    let s = createInitialState();
+    for (let i = 0; i < 20; i++) {
+      for (const dog of ['toby', 'luna', 'coco'] as const) {
+        s = doAct(s, { type: 'social', dog, kind: 'greet' }).state;
+        s = run(s, 1.5, 0.5);
+      }
+    }
+    // Unos 90 s de juego: como máximo 2 rondas de puntos por perrito (cada 45 s).
+    expect(s.elapsed).toBeGreaterThan(80);
+    expect(s.stats.socials).toBeGreaterThan(6);
+    const socialPoints = s.score;
+    expect(socialPoints).toBeLessThanOrEqual(
+      POINTS.social * 3 * 2 + POINTS.exemplary + POINTS.lick * 4,
+    );
+  });
+
+  it('volver a socializar pronto avisa sin sumar puntos', () => {
+    const first = doAct(createInitialState(), { type: 'social', dog: 'toby', kind: 'greet' }).state;
+    const again = doAct(run(first, 5), { type: 'social', dog: 'toby', kind: 'greet' });
+    expect(again.state.score).toBe(first.score);
+    expect(again.events.some((e) => e.type === 'info' && e.text.includes('no sume puntos'))).toBe(
+      true,
+    );
+  });
+
+  it('ciclos de dormir y despertar no desbloquean hitos', () => {
+    let s: GameState = { ...withNeeds({ rest: 30 }), activeHuman: 'rosa' };
+    for (let i = 0; i < 6; i++) {
+      s = doAct(s, { type: 'sleep' }).state;
+      s = doAct(s, { type: 'water' }).state;
+      s = withNeeds({ rest: 30 }, s);
+    }
+    expect(s.stats.naps.rosa).toBe(0);
+    expect(s.milestones).not.toContain('naps-5-rosa');
+    expect(s.milestones).not.toContain('first-lick-rosa');
+  });
+
+  it('el paseo se acredita a quien lo empezó aunque cambie la persona', () => {
+    let s = doAct({ ...createInitialState(), activeHuman: 'tomas' }, { type: 'walk' }).state;
+    s = doAct(s, { type: 'switchHuman', human: 'sofia' }).state;
+    s = run(s, ACTIVITY_SECONDS.walkingLong + 0.5);
+    expect(s.stats.walks).toEqual({ sofia: 0, tomas: 1, rosa: 0 });
+    expect(s.bonds.tomas).toBeGreaterThan(0);
+    expect(s.bonds.sofia).toBe(0);
+  });
+
+  it('una acción rechazada no cambia la escena ni mueve a Pan', () => {
+    const tired = withNeeds({ rest: 5 });
+    const social = doAct(tired, { type: 'social', dog: 'toby', kind: 'play' }).state;
+    expect(social.scene).toBe('house');
+    expect(social.pan.x).toBe(tired.pan.x);
+    const park = { ...withNeeds({ hunger: 95, thirst: 95, rest: 95 }), scene: 'park' as const };
+    for (const type of ['feed', 'water', 'sleep'] as const) {
+      const r = doAct(park, { type }).state;
+      expect(r.scene).toBe('park');
+      expect(r.pan.x).toBe(park.pan.x);
+    }
+  });
+
+  it('al socializar, Pan queda dentro de los límites del escenario', () => {
+    const s = createInitialState();
+    const edge = {
+      ...s,
+      dogs: s.dogs.map((d) => (d.id === 'toby' ? { ...d, x: 60, targetX: 60 } : d)),
+    };
+    const r = doAct(edge, { type: 'social', dog: 'toby', kind: 'greet' }).state;
+    expect(r.pan.x).toBeGreaterThanOrEqual(40);
+    expect(run(r, 1).pan.x).toBeGreaterThanOrEqual(40);
   });
 });

@@ -54,7 +54,7 @@
             <li><kbd>3</kbd> Salir a pasear</li>
             <li><kbd>4</kbd> Jugar y correr</li>
             <li><kbd>5</kbd> Dormir la siesta</li>
-            <li><kbd>6</kbd> Saludar al perrito más cercano (en el parque)</li>
+            <li><kbd>6</kbd> Saludar al perrito más cercano (lleva a Pan al parque)</li>
             <li><kbd>7</kbd> Ir al parque o volver a casa</li>
             <li><kbd>H</kbd> Cambiar de persona que cuida</li>
             <li><kbd>Flechas</kbd> o <kbd>W A S D</kbd> Mover a Pan</li>
@@ -170,6 +170,16 @@
         </div>
       </section>
     </main>
+
+    <!-- Confirmar nueva partida -->
+    <dialog id="dialog-confirm-new" aria-labelledby="title-confirm-new">
+      <h2 id="title-confirm-new">¿Empezar una partida nueva?</h2>
+      <p>Ya tienes una partida guardada. Si empiezas de nuevo, se reemplazará al guardar.</p>
+      <div class="menu">
+        <button type="button" id="btn-cancel-new" class="btn primary">Mejor no, volver</button>
+        <button type="button" id="btn-confirm-new" class="btn">Sí, empezar de nuevo</button>
+      </div>
+    </dialog>
 
     <!-- Pausa -->
     <dialog id="dialog-pause" aria-labelledby="title-pause">

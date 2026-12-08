@@ -1,5 +1,6 @@
 import { MILESTONES } from '../core/album';
 import { HUMANS } from '../core/content';
+import { DOGS } from '../config/balance';
 import { DOG_INFO } from '../core/dogs-ai';
 import { computeMood, isNight } from '../core/needs';
 import {
@@ -8,6 +9,7 @@ import {
   NEED_KEYS,
   type Action,
   type GameState,
+  type DogId,
   type HumanId,
   type NeedKey,
   type SocialKind,
@@ -44,6 +46,9 @@ export class Hud {
   private readonly travelLabel = byId('travel-label');
   private readonly log = byId('log');
   private readonly announcer = byId('announcer');
+  private readonly dogStatus = new Map<DogId, HTMLElement>();
+  /** Mensajes pendientes de anunciar juntos (un evento no tapa al anterior). */
+  private pending: string[] = [];
 
   constructor(private readonly onAction: (a: Action) => void) {
     this.buildNeeds();
@@ -128,9 +133,12 @@ export class Hud {
         b.addEventListener('click', () => this.onAction({ type: 'social', dog: id, kind }));
         row.appendChild(b);
       }
+      const status = el('p', { className: 'dog-status', text: '' });
+      this.dogStatus.set(id, status);
       box.appendChild(
         el('div', { className: 'dog-card' }, [
           el('h3', { text: `${info.name} (${info.trait})` }),
+          status,
           row,
         ]),
       );
@@ -161,15 +169,46 @@ export class Hud {
       setText(bond, `Vínculo ${Math.round(state.bonds[id])}`);
     }
     this.dogsPanel.hidden = state.scene !== 'park';
+    if (!this.dogsPanel.hidden) this.updateDogs(state);
     setText(this.travelLabel, state.scene === 'park' ? 'Volver a casa' : 'Ir al parque');
   }
 
-  /** Muestra un mensaje en el registro visible y lo anuncia a lectores de pantalla. */
+  /** Estado legible de cada perrito: por qué podría negarse y si da puntos ahora. */
+  private updateDogs(state: GameState): void {
+    for (const dog of state.dogs) {
+      const node = this.dogStatus.get(dog.id);
+      if (!node) continue;
+      const parts = [`Energía ${Math.round(dog.energy)}`];
+      if (dog.id === 'luna') {
+        parts.push(`Confianza ${Math.floor(dog.trust)}/${DOGS.luna.trustForRun}`);
+      }
+      parts.push(dog.cooldown > 0 ? `Descansa ${Math.ceil(dog.cooldown)} s` : 'Disponible');
+      parts.push(dog.socialReady > 0 ? `Puntos en ${Math.ceil(dog.socialReady)} s` : 'Da puntos');
+      setText(node, parts.join(' · '));
+    }
+  }
+
+  /** Muestra un mensaje en el registro visible y lo deja listo para anunciar. */
   message(text: string, variant: 'info' | 'tip' | 'points-up' | 'points-down' = 'info'): void {
     const li = el('li', { className: variant, text });
     this.log.prepend(li);
     while (this.log.children.length > MAX_LOG) this.log.lastElementChild?.remove();
-    this.announcer.textContent = variant === 'tip' ? `Consejo: ${text}` : text;
+    this.pending.push(variant === 'tip' ? `Consejo: ${text}` : text);
+  }
+
+  /** Anuncia juntos todos los mensajes acumulados desde el último anuncio. */
+  flush(): void {
+    if (this.pending.length === 0) return;
+    this.announcer.textContent = this.pending.join(' ');
+    this.pending = [];
+  }
+
+  /** Aviso persistente si el navegador no permite guardar. */
+  saveWarning(): void {
+    this.message(
+      'No se pudo guardar la partida en este navegador. Tu progreso durará solo esta sesión.',
+      'tip',
+    );
   }
 
   clearLog(): void {

@@ -1,5 +1,6 @@
 import { WORLD } from '../config/balance';
 import { bondLevel } from '../core/bond';
+import { DOG_INFO } from '../core/dogs-ai';
 import { computeMood, isNight } from '../core/needs';
 import type { GameState } from '../core/types';
 import { drawDog, drawHuman } from './characters';
@@ -18,6 +19,8 @@ export class Renderer {
   private readonly ctx: CanvasRenderingContext2D;
   private zzzTimer = 0;
   private lastDogX = new Map<string, number>();
+  /** Última posición dibujada de Pan (incluye el vaivén al correr). */
+  private drawnPan: { x: number; y: number } | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext('2d');
@@ -64,11 +67,7 @@ export class Renderer {
             ctx.fillStyle = view.highContrast ? '#ffffff' : '#1f2d16';
             ctx.font = '600 15px system-ui, sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText(
-              dog.id === 'toby' ? 'Toby' : dog.id === 'luna' ? 'Luna' : 'Coco',
-              dog.x,
-              dog.y + 22,
-            );
+            ctx.fillText(DOG_INFO[dog.id].name, dog.x, dog.y + 22);
           },
         });
       }
@@ -76,14 +75,18 @@ export class Renderer {
     const pan = state.pan;
     const running =
       pan.activity === 'playing' || pan.activity === 'walking' || pan.activity === 'socializing';
+    // Vaivén al correr: más corto en casa (hay muebles) y siempre dentro del lienzo.
+    const swing = state.scene === 'house' ? 60 : 120;
     const runOffset =
       running && !view.reducedMotion && pan.activity !== 'socializing'
-        ? Math.sin(t * 1.5) * 120
+        ? Math.sin(t * 1.5) * swing
         : 0;
+    const drawX = Math.min(WORLD.width - 40, Math.max(40, pan.x + runOffset));
+    this.drawnPan = { x: drawX, y: pan.y };
     drawables.push({
       y: pan.y,
       draw: () => {
-        drawPan(ctx, pan.x + runOffset, pan.y, {
+        drawPan(ctx, drawX, pan.y, {
           facing: running && runOffset !== 0 ? (Math.cos(t * 1.5) >= 0 ? 1 : -1) : pan.facing,
           t,
           mood,
@@ -97,7 +100,7 @@ export class Renderer {
         ctx.fillStyle = view.highContrast ? '#ffffff' : '#2b1608';
         ctx.font = 'bold 16px system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('Pan', pan.x + runOffset, pan.y + 24);
+        ctx.fillText('Pan', drawX, pan.y + 24);
       },
     });
     drawables.sort((a, b) => a.y - b.y);
@@ -106,7 +109,7 @@ export class Renderer {
     if (pan.activity === 'sleeping') {
       this.zzzTimer -= dt;
       if (this.zzzTimer <= 0) {
-        this.effects.zzz(pan.x + 50 * pan.facing, pan.y - 70);
+        this.effects.zzz(drawX + 50 * pan.facing, pan.y - 70);
         this.zzzTimer = 1.2;
       }
     }
@@ -114,7 +117,7 @@ export class Renderer {
     this.effects.draw(ctx);
 
     if (pan.activityTotal > 0)
-      this.progressBar(pan.x + runOffset, pan.y - 150, 1 - pan.activityLeft / pan.activityTotal);
+      this.progressBar(drawX, pan.y - 150, 1 - pan.activityLeft / pan.activityTotal);
   }
 
   private progressBar(x: number, y: number, k: number): void {
@@ -129,8 +132,9 @@ export class Renderer {
     ctx.fill();
   }
 
-  /** Posición en pantalla de Pan, para lanzar efectos sobre ella. */
-  static panAnchor(state: GameState): { x: number; y: number } {
-    return { x: state.pan.x, y: state.pan.y - 120 };
+  /** Posición en pantalla de Pan (la que se ve), para lanzar efectos sobre ella. */
+  panAnchor(state: GameState): { x: number; y: number } {
+    const at = this.drawnPan ?? { x: state.pan.x, y: state.pan.y };
+    return { x: at.x, y: at.y - 120 };
   }
 }

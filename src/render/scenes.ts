@@ -20,8 +20,11 @@ function rect(
 /** Intensidad de la noche (0 = pleno día, 1 = noche cerrada) con transiciones suaves. */
 export function nightAmount(dayPhase: number): number {
   const fade = 0.06;
-  if (dayPhase < NIGHT_START - fade) return dayPhase < fade ? 1 - dayPhase / fade : 0;
+  // Atardecer: se oscurece justo antes de la noche. Amanecer: aclara al final de la noche.
+  // Así el escenario nunca se ve oscuro mientras el HUD dice «Día» (isNight).
+  if (dayPhase < NIGHT_START - fade) return 0;
   if (dayPhase < NIGHT_START) return (dayPhase - (NIGHT_START - fade)) / fade;
+  if (dayPhase > 1 - fade) return (1 - dayPhase) / fade;
   return 1;
 }
 
