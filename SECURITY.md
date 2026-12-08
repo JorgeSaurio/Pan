@@ -1,19 +1,19 @@
-# Política de seguridad
+# Security policy
 
-Proceso diseñado en alineación con ISO/IEC 29147 (divulgación) e ISO/IEC 30111 (gestión de vulnerabilidades).
+This process is designed in alignment with ISO/IEC 29147 (vulnerability disclosure) and ISO/IEC 30111 (vulnerability handling).
 
-## Cómo reportar
-Abre un **aviso de seguridad privado** en el repositorio (GitHub → Security → Report a vulnerability). No publiques detalles en issues abiertos.
+## Reporting a vulnerability
+Open a **private security advisory** on the repository (GitHub → Security → Report a vulnerability). Please don't post details in public issues.
 
-Incluye la versión o commit afectado, los pasos para reproducir el problema y su impacto.
+Include the affected version or commit, the steps to reproduce the problem, and its impact.
 
-Plazos objetivo: acuse de recibo en 5 días hábiles, evaluación en 15 y corrección o mitigación según la gravedad. Se dará crédito a quien reporte, si lo desea.
+Target timelines: acknowledgement within 5 business days, assessment within 15, then a fix or mitigation according to severity. Reporters are credited if they wish.
 
-## Superficie y medidas
-- **Sin backend, cuentas, analítica, cookies ni terceros.** No se tratan datos personales (RGPD, COPPA y Ley 21.719 de Chile, por diseño).
-- **CSP estricta** en el build: `default-src 'self'`, sin `unsafe-inline` ni `unsafe-eval`, con `object-src 'none'`, `base-uri 'none'` y `form-action 'none'`.
-- **Prohibido** usar `eval`, `new Function`, `innerHTML`/`outerHTML`, `insertAdjacentHTML` y `document.write`. Las reglas de ESLint lo impiden; el DOM se construye con `createElement` y `textContent`.
-- **Guardado validado**: un sobre con versión de esquema y checksum SHA-256 (Web Crypto). Los datos se validan con Zod (rangos, enumeraciones y largo máximo) y se descartan si no cumplen.
-  - ⚠️ El checksum **detecta corrupción accidental, no trampas**: todo ocurre en el cliente y cualquiera puede recalcularlo.
-- **Cadena de suministro**: una sola dependencia de ejecución (`zod`), versiones exactas, lockfile versionado y `npm audit` en CI. No se cargan recursos externos, así que SRI no aplica.
-- **Sin secretos** en el repositorio (`.gitignore` excluye los archivos `.env`).
+## Attack surface and safeguards
+- **No backend, accounts, analytics, cookies or third parties.** No personal data is processed (GDPR, COPPA and Chile's Law 21.719 are met by design).
+- **Strict CSP** in the production build: `default-src 'self'`, no `unsafe-inline` or `unsafe-eval`, with `object-src 'none'`, `base-uri 'none'` and `form-action 'none'`.
+- **Banned APIs:** `eval`, `new Function`, `innerHTML`/`outerHTML`, `insertAdjacentHTML` and `document.write`. ESLint rules enforce this; the DOM is built with `createElement` and `textContent`.
+- **Validated saves:** each save is wrapped in an envelope with a schema version and a SHA-256 checksum (Web Crypto). The data is validated with Zod (ranges, enums and maximum length) and discarded if it fails.
+  - ⚠️ The checksum **detects accidental corruption, not cheating**: everything runs in the browser, so anyone can recompute it.
+- **Supply chain:** a single runtime dependency (`zod`), exact versions, a committed lockfile and `npm audit` in CI. No external resources are loaded, so Subresource Integrity doesn't apply.
+- **No secrets** in the repository (`.gitignore` excludes `.env` files).
