@@ -6,6 +6,9 @@ The main character is Pan, a real tricolor dog drawn in code from her photos. Th
 
 > Designed in alignment with ISO/IEC 25010, ISO/IEC 27001/27002, OWASP, WCAG 2.x AA (ISO/IEC 40500) and ISO/IEC/IEEE 29119. It is **not certified** by any body.
 
+## Play online
+**https://jorgesaurio.github.io/Pan/** (deployed automatically from `main` with GitHub Actions).
+
 ## Requirements
 Node.js 20 or later.
 
