@@ -28,9 +28,7 @@ export function isNight(dayPhase: number): boolean {
 /** Baja las necesidades con el tiempo. El descanso sube si Pan duerme (se maneja aparte). */
 export function decayNeeds(needs: Needs, dt: number, night: boolean, activity: Activity): Needs {
   const restRate =
-    activity === 'sleeping'
-      ? 0
-      : DECAY_PER_SECOND.rest * (night ? NIGHT_REST_DECAY_MULTIPLIER : 1);
+    activity === 'sleeping' ? 0 : DECAY_PER_SECOND.rest * (night ? NIGHT_REST_DECAY_MULTIPLIER : 1);
   // Mientras duerme, el hambre y la sed bajan a la mitad del ritmo.
   const bodyFactor = activity === 'sleeping' ? 0.5 : 1;
   return applyDelta(needs, {

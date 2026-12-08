@@ -10,7 +10,14 @@ import {
 import { newMilestones } from './album';
 import { gainBond } from './bond';
 import { HUMANS } from './content';
-import { applyInteraction, createDogs, DOG_INFO, nearestDog, updateDogs, willingness } from './dogs-ai';
+import {
+  applyInteraction,
+  createDogs,
+  DOG_INFO,
+  nearestDog,
+  updateDogs,
+  willingness,
+} from './dogs-ai';
 import { applyDelta, clampNeed, decayNeeds, isNight, updateHappiness } from './needs';
 import {
   addScore,
@@ -80,7 +87,12 @@ export function createInitialState(seed = 12345): GameState {
   };
 }
 
-function withPoints(state: GameState, events: GameEvent[], delta: number, reason: string): GameState {
+function withPoints(
+  state: GameState,
+  events: GameEvent[],
+  delta: number,
+  reason: string,
+): GameState {
   if (delta === 0) return state;
   events.push({ type: 'points', delta, reason });
   return { ...state, score: addScore(state.score, delta) };
@@ -113,7 +125,10 @@ function care(state: GameState, events: GameEvent[], specialty: HumanId): GameSt
       ...next,
       needs: applyDelta(next.needs, EFFECTS.lick),
       pan: { ...next.pan, lickLeft: 1.5 },
-      stats: { ...next.stats, licks: { ...next.stats.licks, [human]: next.stats.licks[human] + 1 } },
+      stats: {
+        ...next.stats,
+        licks: { ...next.stats.licks, [human]: next.stats.licks[human] + 1 },
+      },
     };
     events.push({ type: 'lick', human }, { type: 'sound', name: 'lick' });
     next = withPoints(next, events, POINTS.lick, `Lengüetazo de cariño para ${HUMANS[human].name}`);
@@ -121,11 +136,7 @@ function care(state: GameState, events: GameEvent[], specialty: HumanId): GameSt
   return next;
 }
 
-function incStat(
-  state: GameState,
-  key: 'feeds' | 'walks' | 'naps',
-  human: HumanId,
-): GameState {
+function incStat(state: GameState, key: 'feeds' | 'walks' | 'naps', human: HumanId): GameState {
   return {
     ...state,
     stats: { ...state.stats, [key]: { ...state.stats[key], [human]: state.stats[key][human] + 1 } },
@@ -153,7 +164,10 @@ function completeActivity(state: GameState, events: GameEvent[]): GameState {
     next = withPoints(next, events, POINTS.walk, 'Paseo completado');
     next = incStat(next, 'walks', state.activeHuman);
     next = care(next, events, 'tomas');
-    events.push({ type: 'info', text: '¡Paseo completado! Pan volvió feliz y con la cola en alto.' });
+    events.push({
+      type: 'info',
+      text: '¡Paseo completado! Pan volvió feliz y con la cola en alto.',
+    });
   } else if (activity === 'sleeping') {
     events.push({ type: 'info', text: 'Pan despertó descansada y estirándose.' });
   }
@@ -173,7 +187,10 @@ export function step(state: GameState, dt: number, input: StepInput): Result {
 
   let needs = decayNeeds(next.needs, dt, night, next.pan.activity);
   if (next.pan.activity === 'sleeping' && next.pan.activityTotal > 0) {
-    needs = { ...needs, rest: clampNeed(needs.rest + (EFFECTS.sleepRestore / next.pan.activityTotal) * dt) };
+    needs = {
+      ...needs,
+      rest: clampNeed(needs.rest + (EFFECTS.sleepRestore / next.pan.activityTotal) * dt),
+    };
   }
   next = { ...next, needs: updateHappiness(needs, dt) };
 
@@ -181,7 +198,10 @@ export function step(state: GameState, dt: number, input: StepInput): Result {
   let pan = { ...next.pan, lickLeft: Math.max(0, next.pan.lickLeft - dt) };
   if (pan.activity === 'idle' && (input.moveX !== 0 || input.moveY !== 0)) {
     const len = Math.hypot(input.moveX, input.moveY) || 1;
-    pan.x = Math.min(WORLD.width - 40, Math.max(40, pan.x + (input.moveX / len) * WORLD.panSpeed * dt));
+    pan.x = Math.min(
+      WORLD.width - 40,
+      Math.max(40, pan.x + (input.moveX / len) * WORLD.panSpeed * dt),
+    );
     pan.y = Math.min(
       WORLD.groundBottom,
       Math.max(WORLD.groundTop + 20, pan.y + (input.moveY / len) * WORLD.panSpeed * dt),
@@ -229,7 +249,10 @@ export function step(state: GameState, dt: number, input: StepInput): Result {
 }
 
 function wake(state: GameState, events: GameEvent[]): GameState {
-  events.push({ type: 'tip', text: 'Despertaste a Pan antes de tiempo. Dormir bien es parte de su salud.' });
+  events.push({
+    type: 'tip',
+    text: 'Despertaste a Pan antes de tiempo. Dormir bien es parte de su salud.',
+  });
   const next: GameState = {
     ...state,
     pan: { ...state.pan, activity: 'idle', activityLeft: 0, activityTotal: 0 },
@@ -293,7 +316,10 @@ export function act(state: GameState, action: Action): Result {
       s = moveTo(s, HOUSE_SPOTS.water.x + 40, HOUSE_SPOTS.water.y);
       const pts = waterPoints(s.needs, human);
       if (pts === 0) {
-        events.push({ type: 'info', text: 'Pan no tiene sed ahora, pero su agua sigue fresca y disponible.' });
+        events.push({
+          type: 'info',
+          text: 'Pan no tiene sed ahora, pero su agua sigue fresca y disponible.',
+        });
         break;
       }
       s = { ...s, needs: applyDelta(s.needs, EFFECTS.water) };
@@ -372,12 +398,17 @@ export function act(state: GameState, action: Action): Result {
         ...s,
         needs: applyDelta(s.needs, effect),
         dogs: s.dogs.map((d) => (d.id === dog.id ? applyInteraction(d, action.kind) : d)),
-        stats: { ...s.stats, socials: s.stats.socials + 1, dogsMet: { ...s.stats.dogsMet, [dog.id]: true } },
+        stats: {
+          ...s.stats,
+          socials: s.stats.socials + 1,
+          dogsMet: { ...s.stats.dogsMet, [dog.id]: true },
+        },
       };
       s = moveTo(s, dog.x - 50, dog.y);
       s = { ...s, pan: { ...s.pan, partner: dog.id, facing: 1 } };
       s = startActivity(s, 'socializing', ACTIVITY_SECONDS.socializing);
-      const verb = action.kind === 'greet' ? 'saluda a' : action.kind === 'play' ? 'juega con' : 'corre con';
+      const verb =
+        action.kind === 'greet' ? 'saluda a' : action.kind === 'play' ? 'juega con' : 'corre con';
       s = withPoints(s, events, POINTS.social, `Pan ${verb} ${DOG_INFO[dog.id].name}`);
       events.push({ type: 'sound', name: 'bark' });
       break;
@@ -385,7 +416,10 @@ export function act(state: GameState, action: Action): Result {
     case 'travel': {
       const scene = s.scene === 'house' ? 'park' : 'house';
       s = { ...s, scene, pan: { ...s.pan, x: WORLD.homeSpot.x, y: WORLD.homeSpot.y } };
-      events.push({ type: 'info', text: scene === 'park' ? 'Llegaron al parque.' : 'De vuelta en casa.' });
+      events.push({
+        type: 'info',
+        text: scene === 'park' ? 'Llegaron al parque.' : 'De vuelta en casa.',
+      });
       break;
     }
   }

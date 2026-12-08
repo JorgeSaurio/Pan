@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { applyInteraction, createDogs, nearestDog, updateDogs, willingness } from '../../src/core/dogs-ai';
+import {
+  applyInteraction,
+  createDogs,
+  nearestDog,
+  updateDogs,
+  willingness,
+} from '../../src/core/dogs-ai';
 import type { DogId, DogState, Needs } from '../../src/core/types';
 
 const needs: Needs = { hunger: 50, thirst: 50, walk: 50, exercise: 50, rest: 50, happiness: 50 };

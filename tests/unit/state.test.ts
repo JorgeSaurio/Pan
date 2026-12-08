@@ -119,7 +119,10 @@ describe('state: socialización', () => {
   });
 
   it('forzar a Luna no ocurre y da un consejo, sin castigo', () => {
-    const r = doAct({ ...createInitialState(), score: 5 }, { type: 'social', dog: 'luna', kind: 'run' });
+    const r = doAct(
+      { ...createInitialState(), score: 5 },
+      { type: 'social', dog: 'luna', kind: 'run' },
+    );
     expect(r.state.score).toBe(5);
     expect(r.events.some((e) => e.type === 'tip')).toBe(true);
   });
@@ -167,7 +170,14 @@ describe('state: tiempo, vínculo y límites', () => {
   });
 
   it('el bono de cuidado ejemplar se otorga', () => {
-    const good = withNeeds({ hunger: 100, thirst: 100, walk: 100, exercise: 100, rest: 100, happiness: 100 });
+    const good = withNeeds({
+      hunger: 100,
+      thirst: 100,
+      walk: 100,
+      exercise: 100,
+      rest: 100,
+      happiness: 100,
+    });
     const s = run(good, 61, 0.5);
     expect(s.stats.exemplary).toBe(1);
     expect(s.milestones).toContain('exemplary-1');

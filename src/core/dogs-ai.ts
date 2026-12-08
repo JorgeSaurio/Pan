@@ -30,7 +30,10 @@ export function willingness(dog: DogState, kind: SocialKind, panNeeds: Needs): W
   switch (dog.id) {
     case 'toby':
       if (dog.energy < DOGS.toby.minEnergy) {
-        return { ok: false, tip: 'Toby está cansado. Hasta el perro más juguetón necesita descansar.' };
+        return {
+          ok: false,
+          tip: 'Toby está cansado. Hasta el perro más juguetón necesita descansar.',
+        };
       }
       return { ok: true };
     case 'luna':
@@ -66,7 +69,9 @@ export function willingness(dog: DogState, kind: SocialKind, panNeeds: Needs): W
 
 export function applyInteraction(dog: DogState, kind: SocialKind): DogState {
   const trust =
-    dog.id === 'luna' ? Math.min(DOGS.luna.trustMax, dog.trust + (kind === 'greet' ? 1 : 0.5)) : dog.trust;
+    dog.id === 'luna'
+      ? Math.min(DOGS.luna.trustMax, dog.trust + (kind === 'greet' ? 1 : 0.5))
+      : dog.trust;
   return {
     ...dog,
     energy: Math.max(0, dog.energy - DOGS.cost[kind]),

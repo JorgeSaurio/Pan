@@ -14,7 +14,13 @@ import {
 import type { Needs } from '../../src/core/types';
 
 const n = (over: Partial<Needs> = {}): Needs => ({
-  hunger: 50, thirst: 50, walk: 50, exercise: 50, rest: 50, happiness: 50, ...over,
+  hunger: 50,
+  thirst: 50,
+  walk: 50,
+  exercise: 50,
+  rest: 50,
+  happiness: 50,
+  ...over,
 });
 const timers = { hunger: 0, thirst: 0, walk: 0, exercise: 0, rest: 0 };
 

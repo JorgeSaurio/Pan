@@ -48,7 +48,15 @@ export const gameStateSchema = z.object({
     x: coord,
     y: coord,
     facing: z.union([z.literal(1), z.literal(-1)]),
-    activity: z.enum(['idle', 'eating', 'drinking', 'walking', 'playing', 'sleeping', 'socializing']),
+    activity: z.enum([
+      'idle',
+      'eating',
+      'drinking',
+      'walking',
+      'playing',
+      'sleeping',
+      'socializing',
+    ]),
     activityLeft: nonNeg,
     activityTotal: nonNeg,
     partner: dogEnum.nullable(),
@@ -57,7 +65,13 @@ export const gameStateSchema = z.object({
   dogs: z.array(dogSchema).length(3),
   dayPhase: z.number().finite().min(0).max(1),
   elapsed: nonNeg,
-  zeroTimers: z.object({ hunger: nonNeg, thirst: nonNeg, walk: nonNeg, exercise: nonNeg, rest: nonNeg }),
+  zeroTimers: z.object({
+    hunger: nonNeg,
+    thirst: nonNeg,
+    walk: nonNeg,
+    exercise: nonNeg,
+    rest: nonNeg,
+  }),
   exemplaryTimer: nonNeg,
   stats: z.object({
     feeds: perHuman(count),
@@ -69,7 +83,14 @@ export const gameStateSchema = z.object({
     socials: count,
     exemplary: count,
   }),
-  milestones: z.array(z.string().max(40).regex(/^[a-z0-9-]+$/)).max(50),
+  milestones: z
+    .array(
+      z
+        .string()
+        .max(40)
+        .regex(/^[a-z0-9-]+$/),
+    )
+    .max(50),
   rngSeed: z.number().int(),
 });
 
@@ -92,9 +113,7 @@ export async function serialize(state: GameState): Promise<string> {
 }
 
 export type LoadResult =
-  | { status: 'ok'; state: GameState }
-  | { status: 'empty' }
-  | { status: 'corrupt'; reason: string };
+  { status: 'ok'; state: GameState } | { status: 'empty' } | { status: 'corrupt'; reason: string };
 
 export async function deserialize(raw: string | null): Promise<LoadResult> {
   if (raw === null || raw === '') return { status: 'empty' };
@@ -108,7 +127,8 @@ export async function deserialize(raw: string | null): Promise<LoadResult> {
   const envelope = envelopeSchema.safeParse(parsed);
   if (!envelope.success) return { status: 'corrupt', reason: 'estructura o versión inválida' };
   const checksum = await sha256Hex(envelope.data.data);
-  if (checksum !== envelope.data.checksum) return { status: 'corrupt', reason: 'checksum no coincide' };
+  if (checksum !== envelope.data.checksum)
+    return { status: 'corrupt', reason: 'checksum no coincide' };
   let inner: unknown;
   try {
     inner = JSON.parse(envelope.data.data);

@@ -12,13 +12,7 @@ export type SocialKind = 'greet' | 'play' | 'run';
 export type Scene = 'house' | 'park';
 
 export type Activity =
-  | 'idle'
-  | 'eating'
-  | 'drinking'
-  | 'walking'
-  | 'playing'
-  | 'sleeping'
-  | 'socializing';
+  'idle' | 'eating' | 'drinking' | 'walking' | 'playing' | 'sleeping' | 'socializing';
 
 export type Mood =
   | 'feliz'

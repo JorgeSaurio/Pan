@@ -56,5 +56,4 @@ export const CARE_TIPS: readonly string[] = [
   'Nunca lo dejes dentro de un auto al sol, ni siquiera por unos minutos.',
 ];
 
-export const VET_NOTE =
-  'Este juego no reemplaza el consejo de un médico veterinario.';
+export const VET_NOTE = 'Este juego no reemplaza el consejo de un médico veterinario.';

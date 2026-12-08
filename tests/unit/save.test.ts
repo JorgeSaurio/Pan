@@ -77,14 +77,19 @@ describe('persistence', () => {
   });
 
   it('rechaza versión, tamaño y datos fuera de rango', async () => {
-    expect((await deserialize(JSON.stringify({ version: 99, checksum: 'x', data: '' }))).status).toBe('corrupt');
+    expect(
+      (await deserialize(JSON.stringify({ version: 99, checksum: 'x', data: '' }))).status,
+    ).toBe('corrupt');
     expect((await deserialize('x'.repeat(200_000))).status).toBe('corrupt');
     const bad = JSON.stringify({ ...createInitialState(), score: -5 });
     const env = JSON.stringify({ version: 1, checksum: await sha256Hex(bad), data: bad });
     expect(await deserialize(env)).toEqual({ status: 'corrupt', reason: 'datos fuera de rango' });
     const notJson = 'hola';
     const env2 = JSON.stringify({ version: 1, checksum: await sha256Hex(notJson), data: notJson });
-    expect(await deserialize(env2)).toEqual({ status: 'corrupt', reason: 'datos internos inválidos' });
+    expect(await deserialize(env2)).toEqual({
+      status: 'corrupt',
+      reason: 'datos internos inválidos',
+    });
   });
 
   it('tolera almacenamiento inaccesible', async () => {
