@@ -1,4 +1,5 @@
 import type { SoundName } from '../core/types';
+import { BAR_SECONDS, EIGHTH_SECONDS, midiToFrequency, notesForBar, type NoteEvent } from './music';
 
 /**
  * Audio sintetizado con Web Audio: sin archivos externos, sonidos suaves y de volumen bajo.
@@ -8,17 +9,15 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private sfxGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
+  /** Entrada del bus de música (pasa por filtro y reverberación). */
+  private musicBus: GainNode | null = null;
   private musicTimer: ReturnType<typeof setTimeout> | null = null;
-  private nextNoteTime = 0;
-  private noteIndex = 0;
+  private nextBarTime = 0;
+  private bar = 0;
   private musicVolume = 0.3;
   private sfxVolume = 0.6;
   private muted = false;
 
-  /** Melodía tranquila en escala pentatónica (frecuencias en Hz; 0 = silencio). */
-  private static readonly MELODY = [
-    392, 440, 523, 440, 392, 330, 294, 0, 330, 392, 440, 392, 330, 294, 262, 0,
-  ];
   private static readonly MAX_GAIN = 0.25;
 
   unlock(): void {
@@ -33,7 +32,35 @@ export class AudioEngine {
     this.musicGain = this.ctx.createGain();
     this.sfxGain.connect(this.ctx.destination);
     this.musicGain.connect(this.ctx.destination);
+    this.musicBus = this.buildMusicBus(this.ctx, this.musicGain);
     this.applyVolumes();
+  }
+
+  /** Filtro cálido + reverberación sintética (ruido con caída exponencial, sin archivos). */
+  private buildMusicBus(ctx: AudioContext, out: GainNode): GainNode {
+    const input = ctx.createGain();
+    const warm = ctx.createBiquadFilter();
+    warm.type = 'lowpass';
+    warm.frequency.value = 2600;
+    warm.Q.value = 0.4;
+    const seconds = 2.8;
+    const impulse = ctx.createBuffer(2, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate);
+    for (let ch = 0; ch < impulse.numberOfChannels; ch++) {
+      const data = impulse.getChannelData(ch);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 3;
+      }
+    }
+    const reverb = ctx.createConvolver();
+    reverb.buffer = impulse;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.35;
+    const dry = ctx.createGain();
+    dry.gain.value = 0.8;
+    input.connect(warm);
+    warm.connect(dry).connect(out);
+    warm.connect(reverb).connect(wet).connect(out);
+    return input;
   }
 
   setVolumes(music: number, sfx: number, muted: boolean): void {
@@ -102,18 +129,73 @@ export class AudioEngine {
     }
   }
 
+  /** Piano suave: triángulo + armónico en seno, ataque rápido y caída larga. */
+  private piano(note: NoteEvent, start: number, peak: number): void {
+    if (!this.ctx || !this.musicBus) return;
+    const freq = midiToFrequency(note.midi);
+    const ring = Math.max(1.2, note.dur * EIGHTH_SECONDS * 1.6);
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0, start);
+    env.gain.linearRampToValueAtTime(peak, start + 0.012);
+    env.gain.exponentialRampToValueAtTime(peak * 0.35, start + 0.25);
+    env.gain.exponentialRampToValueAtTime(0.0005, start + ring);
+    env.connect(this.musicBus);
+    const partials: [OscillatorType, number, number][] = [
+      ['triangle', 1, 1],
+      ['sine', 2, 0.25],
+      ['sine', 3, 0.08],
+    ];
+    for (const [type, mult, level] of partials) {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq * mult, start);
+      g.gain.value = level;
+      osc.connect(g).connect(env);
+      osc.start(start);
+      osc.stop(start + ring + 0.05);
+    }
+  }
+
+  /** Bajo cálido y sostenido, con ataque lento. */
+  private bass(note: NoteEvent, start: number, peak: number): void {
+    if (!this.ctx || !this.musicBus) return;
+    const dur = note.dur * EIGHTH_SECONDS;
+    const osc = this.ctx.createOscillator();
+    const env = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(midiToFrequency(note.midi), start);
+    env.gain.setValueAtTime(0, start);
+    env.gain.linearRampToValueAtTime(peak, start + 0.35);
+    env.gain.setTargetAtTime(0, start + dur * 0.8, dur * 0.15);
+    osc.connect(env).connect(this.musicBus);
+    osc.start(start);
+    osc.stop(start + dur + 0.5);
+  }
+
+  private scheduleBar(bar: number, barStart: number): void {
+    for (const note of notesForBar(bar)) {
+      const start = barStart + note.at * EIGHTH_SECONDS;
+      if (note.voice === 'bass') this.bass(note, start, 0.55 * note.vel);
+      else if (note.voice === 'melody') this.piano(note, start, 0.4 * note.vel);
+      else this.piano(note, start, 0.22 * note.vel);
+    }
+  }
+
+  /** Programa la música compás a compás con anticipación; al reanudar sigue donde quedó. */
   startMusic(): void {
     if (!this.ctx || this.musicTimer !== null) return;
-    this.nextNoteTime = this.ctx.currentTime + 0.1;
+    // Si se reanuda rápido, continúa después de lo ya programado en vez de superponerlo.
+    this.nextBarTime = Math.max(this.nextBarTime, this.ctx.currentTime + 0.15);
     const schedule = (): void => {
-      if (!this.ctx || !this.musicGain) return;
-      while (this.nextNoteTime < this.ctx.currentTime + 0.5) {
-        const freq = AudioEngine.MELODY[this.noteIndex % AudioEngine.MELODY.length] ?? 0;
-        if (freq > 0) this.tone(freq, this.nextNoteTime, 0.5, 'sine', this.musicGain, 0.6);
-        this.nextNoteTime += 0.45;
-        this.noteIndex++;
+      if (!this.ctx) return;
+      while (this.nextBarTime < this.ctx.currentTime + 1) {
+        // En silencio no se crean osciladores; la pieza avanza igual para no perder el hilo.
+        if (!this.muted) this.scheduleBar(this.bar, this.nextBarTime);
+        this.nextBarTime += BAR_SECONDS;
+        this.bar++;
       }
-      this.musicTimer = setTimeout(schedule, 200);
+      this.musicTimer = setTimeout(schedule, 250);
     };
     schedule();
   }
