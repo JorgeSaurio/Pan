@@ -1,0 +1,86 @@
+import {
+  EXEMPLARY_SECONDS,
+  HUMAN_BONUS,
+  POINTS,
+  THRESHOLDS,
+  ZERO_PENALTY_INTERVAL,
+} from '../config/balance';
+import type { GameState, HumanId, Needs } from './types';
+
+/** Suma puntos sin permitir que el puntaje baje de 0. */
+export function addScore(score: number, delta: number): number {
+  return Math.max(0, Math.round(score + delta));
+}
+
+function specialtyPoints(base: number, human: HumanId): number {
+  return human === 'sofia' ? Math.round(base * HUMAN_BONUS.feedPointsMultiplier) : base;
+}
+
+export type FeedOutcome = 'ok' | 'notHungry' | 'overfed';
+
+export function feedOutcome(needs: Needs): FeedOutcome {
+  if (needs.hunger > THRESHOLDS.overfedAbove) return 'overfed';
+  if (needs.hunger >= THRESHOLDS.hungryBelow) return 'notHungry';
+  return 'ok';
+}
+
+export function feedPoints(outcome: FeedOutcome, human: HumanId): number {
+  if (outcome === 'overfed') return POINTS.overfeedPenalty;
+  if (outcome === 'notHungry') return 0;
+  return specialtyPoints(POINTS.feed, human);
+}
+
+export function waterPoints(needs: Needs, human: HumanId): number {
+  return needs.thirst < THRESHOLDS.thirstyBelow ? specialtyPoints(POINTS.water, human) : 0;
+}
+
+export type PlayOutcome = 'ok' | 'exhausted';
+
+export function playOutcome(needs: Needs): PlayOutcome {
+  return needs.rest < THRESHOLDS.exhaustedBelow ? 'exhausted' : 'ok';
+}
+
+export function playPoints(outcome: PlayOutcome): number {
+  return outcome === 'exhausted' ? POINTS.exhaustedPlayPenalty : POINTS.play;
+}
+
+export function sleepPoints(needs: Needs): number {
+  return needs.rest < THRESHOLDS.tiredBelow ? POINTS.sleep : 0;
+}
+
+type ZeroTimers = GameState['zeroTimers'];
+
+/** Acumula tiempo con necesidades en 0 y devuelve la penalización correspondiente. */
+export function zeroPenalty(
+  timers: ZeroTimers,
+  needs: Needs,
+  dt: number,
+): { timers: ZeroTimers; delta: number } {
+  const next = { ...timers };
+  let delta = 0;
+  for (const key of Object.keys(next) as (keyof ZeroTimers)[]) {
+    if (needs[key] <= 0) {
+      next[key] += dt;
+      while (next[key] >= ZERO_PENALTY_INTERVAL) {
+        next[key] -= ZERO_PENALTY_INTERVAL;
+        delta += POINTS.zeroNeedPenalty;
+      }
+    } else {
+      next[key] = 0;
+    }
+  }
+  return { timers: next, delta };
+}
+
+/** Bono de cuidado ejemplar: todas las barras sobre el umbral durante un minuto. */
+export function exemplaryProgress(
+  timer: number,
+  needs: Needs,
+  dt: number,
+): { timer: number; delta: number } {
+  const allGood = Object.values(needs).every((v) => v > THRESHOLDS.exemplaryAbove);
+  if (!allGood) return { timer: 0, delta: 0 };
+  const next = timer + dt;
+  if (next >= EXEMPLARY_SECONDS) return { timer: 0, delta: POINTS.exemplary };
+  return { timer: next, delta: 0 };
+}

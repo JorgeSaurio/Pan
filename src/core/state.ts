@@ -1,0 +1,393 @@
+import {
+  ACTIVITY_SECONDS,
+  DAY_LENGTH_SECONDS,
+  EFFECTS,
+  INITIAL_NEEDS,
+  POINTS,
+  THRESHOLDS,
+  WORLD,
+} from '../config/balance';
+import { newMilestones } from './album';
+import { gainBond } from './bond';
+import { HUMANS } from './content';
+import { applyInteraction, createDogs, DOG_INFO, nearestDog, updateDogs, willingness } from './dogs-ai';
+import { applyDelta, clampNeed, decayNeeds, isNight, updateHappiness } from './needs';
+import {
+  addScore,
+  exemplaryProgress,
+  feedOutcome,
+  feedPoints,
+  playOutcome,
+  playPoints,
+  sleepPoints,
+  waterPoints,
+  zeroPenalty,
+} from './scoring';
+import {
+  HUMAN_IDS,
+  type Action,
+  type Activity,
+  type GameEvent,
+  type GameState,
+  type HumanId,
+  type Result,
+  type StepInput,
+} from './types';
+
+const perHuman = (): Record<HumanId, number> => ({ sofia: 0, tomas: 0, rosa: 0 });
+
+/** Puntos fijos del escenario de la casa. */
+export const HOUSE_SPOTS = {
+  bowl: { x: 250, y: 440 },
+  water: { x: 340, y: 450 },
+  bed: { x: 760, y: 430 },
+} as const;
+
+export function createInitialState(seed = 12345): GameState {
+  return {
+    needs: { ...INITIAL_NEEDS },
+    score: 0,
+    scene: 'house',
+    activeHuman: 'sofia',
+    bonds: perHuman(),
+    pan: {
+      x: WORLD.homeSpot.x,
+      y: WORLD.homeSpot.y,
+      facing: 1,
+      activity: 'idle',
+      activityLeft: 0,
+      activityTotal: 0,
+      partner: null,
+      lickLeft: 0,
+    },
+    dogs: createDogs(),
+    dayPhase: 0.1,
+    elapsed: 0,
+    zeroTimers: { hunger: 0, thirst: 0, walk: 0, exercise: 0, rest: 0 },
+    exemplaryTimer: 0,
+    stats: {
+      feeds: perHuman(),
+      walks: perHuman(),
+      naps: perHuman(),
+      licks: perHuman(),
+      careActions: perHuman(),
+      dogsMet: { toby: false, luna: false, coco: false },
+      socials: 0,
+      exemplary: 0,
+    },
+    milestones: [],
+    rngSeed: seed,
+  };
+}
+
+function withPoints(state: GameState, events: GameEvent[], delta: number, reason: string): GameState {
+  if (delta === 0) return state;
+  events.push({ type: 'points', delta, reason });
+  return { ...state, score: addScore(state.score, delta) };
+}
+
+function startActivity(state: GameState, activity: Activity, seconds: number): GameState {
+  return {
+    ...state,
+    pan: { ...state.pan, activity, activityLeft: seconds, activityTotal: seconds },
+  };
+}
+
+function moveTo(state: GameState, x: number, y: number): GameState {
+  const facing: 1 | -1 = x >= state.pan.x ? 1 : -1;
+  return { ...state, pan: { ...state.pan, x, y, facing } };
+}
+
+/** Registra un cuidado del humano activo: sube el vínculo y quizá provoca un lengüetazo. */
+function care(state: GameState, events: GameEvent[], specialty: HumanId): GameState {
+  const human = state.activeHuman;
+  const careCount = state.stats.careActions[human] + 1;
+  const { bond, lick } = gainBond(state.bonds[human], specialty === human, careCount);
+  let next: GameState = {
+    ...state,
+    bonds: { ...state.bonds, [human]: bond },
+    stats: { ...state.stats, careActions: { ...state.stats.careActions, [human]: careCount } },
+  };
+  if (lick) {
+    next = {
+      ...next,
+      needs: applyDelta(next.needs, EFFECTS.lick),
+      pan: { ...next.pan, lickLeft: 1.5 },
+      stats: { ...next.stats, licks: { ...next.stats.licks, [human]: next.stats.licks[human] + 1 } },
+    };
+    events.push({ type: 'lick', human }, { type: 'sound', name: 'lick' });
+    next = withPoints(next, events, POINTS.lick, `Lengüetazo de cariño para ${HUMANS[human].name}`);
+  }
+  return next;
+}
+
+function incStat(
+  state: GameState,
+  key: 'feeds' | 'walks' | 'naps',
+  human: HumanId,
+): GameState {
+  return {
+    ...state,
+    stats: { ...state.stats, [key]: { ...state.stats[key], [human]: state.stats[key][human] + 1 } },
+  };
+}
+
+function finalize(state: GameState, events: GameEvent[]): Result {
+  const unlocked = newMilestones(state);
+  if (unlocked.length === 0) return { state, events };
+  for (const id of unlocked) events.push({ type: 'milestone', id });
+  events.push({ type: 'sound', name: 'milestone' });
+  return { state: { ...state, milestones: [...state.milestones, ...unlocked] }, events };
+}
+
+function completeActivity(state: GameState, events: GameEvent[]): GameState {
+  const activity = state.pan.activity;
+  let next: GameState = {
+    ...state,
+    pan: { ...state.pan, activity: 'idle', activityLeft: 0, activityTotal: 0, partner: null },
+  };
+  if (activity === 'walking') {
+    const long = state.activeHuman === 'tomas';
+    next = { ...next, needs: applyDelta(next.needs, EFFECTS.walk) };
+    if (long) next = { ...next, needs: applyDelta(next.needs, EFFECTS.walkLongBonus) };
+    next = withPoints(next, events, POINTS.walk, 'Paseo completado');
+    next = incStat(next, 'walks', state.activeHuman);
+    next = care(next, events, 'tomas');
+    events.push({ type: 'info', text: '¡Paseo completado! Pan volvió feliz y con la cola en alto.' });
+  } else if (activity === 'sleeping') {
+    events.push({ type: 'info', text: 'Pan despertó descansada y estirándose.' });
+  }
+  return next;
+}
+
+/** Avanza la simulación dt segundos (ya escalados por la velocidad del juego). */
+export function step(state: GameState, dt: number, input: StepInput): Result {
+  const events: GameEvent[] = [];
+  if (dt <= 0) return { state, events };
+  const night = isNight(state.dayPhase);
+  let next: GameState = {
+    ...state,
+    elapsed: state.elapsed + dt,
+    dayPhase: (state.dayPhase + dt / DAY_LENGTH_SECONDS) % 1,
+  };
+
+  let needs = decayNeeds(next.needs, dt, night, next.pan.activity);
+  if (next.pan.activity === 'sleeping' && next.pan.activityTotal > 0) {
+    needs = { ...needs, rest: clampNeed(needs.rest + (EFFECTS.sleepRestore / next.pan.activityTotal) * dt) };
+  }
+  next = { ...next, needs: updateHappiness(needs, dt) };
+
+  // Movimiento de Pan controlado por el jugador (solo si está libre).
+  let pan = { ...next.pan, lickLeft: Math.max(0, next.pan.lickLeft - dt) };
+  if (pan.activity === 'idle' && (input.moveX !== 0 || input.moveY !== 0)) {
+    const len = Math.hypot(input.moveX, input.moveY) || 1;
+    pan.x = Math.min(WORLD.width - 40, Math.max(40, pan.x + (input.moveX / len) * WORLD.panSpeed * dt));
+    pan.y = Math.min(
+      WORLD.groundBottom,
+      Math.max(WORLD.groundTop + 20, pan.y + (input.moveY / len) * WORLD.panSpeed * dt),
+    );
+    if (input.moveX !== 0) pan.facing = input.moveX > 0 ? 1 : -1;
+  }
+  if (pan.activity !== 'idle') {
+    pan.activityLeft = Math.max(0, pan.activityLeft - dt);
+  }
+  next = { ...next, pan };
+
+  if (next.scene === 'park') {
+    const moved = updateDogs(next.dogs, dt, next.rngSeed, next.pan.x);
+    next = { ...next, dogs: moved.dogs, rngSeed: moved.seed };
+    if (pan.activity === 'socializing' && pan.partner) {
+      const partner = next.dogs.find((d) => d.id === pan.partner);
+      if (partner) {
+        pan = { ...next.pan, x: partner.x - 50 * next.pan.facing, y: partner.y };
+        next = { ...next, pan };
+      }
+    }
+  } else {
+    next = { ...next, dogs: updateDogs(next.dogs, dt, next.rngSeed, next.pan.x).dogs };
+  }
+
+  if (next.pan.activity !== 'idle' && next.pan.activityLeft <= 0) {
+    next = completeActivity(next, events);
+  }
+
+  const zero = zeroPenalty(next.zeroTimers, next.needs, dt);
+  next = { ...next, zeroTimers: zero.timers };
+  if (zero.delta !== 0) {
+    next = withPoints(next, events, zero.delta, 'Una necesidad de Pan llegó a 0');
+    events.push({ type: 'tip', text: 'Pan necesita atención: revisa sus barras y cuídala.' });
+  }
+
+  const ex = exemplaryProgress(next.exemplaryTimer, next.needs, dt);
+  next = { ...next, exemplaryTimer: ex.timer };
+  if (ex.delta > 0) {
+    next = { ...next, stats: { ...next.stats, exemplary: next.stats.exemplary + 1 } };
+    next = withPoints(next, events, ex.delta, '¡Cuidado ejemplar durante un minuto!');
+  }
+
+  return finalize(next, events);
+}
+
+function wake(state: GameState, events: GameEvent[]): GameState {
+  events.push({ type: 'tip', text: 'Despertaste a Pan antes de tiempo. Dormir bien es parte de su salud.' });
+  const next: GameState = {
+    ...state,
+    pan: { ...state.pan, activity: 'idle', activityLeft: 0, activityTotal: 0 },
+  };
+  return withPoints(next, events, POINTS.earlyWakePenalty, 'Pan despertó antes de tiempo');
+}
+
+/** Aplica una acción del jugador. */
+export function act(state: GameState, action: Action): Result {
+  const events: GameEvent[] = [];
+  let s = state;
+
+  if (action.type === 'switchHuman') {
+    const idx = HUMAN_IDS.indexOf(s.activeHuman);
+    const human = action.human ?? HUMAN_IDS[(idx + 1) % HUMAN_IDS.length] ?? 'sofia';
+    const info = HUMANS[human];
+    const line = info.lines[s.stats.careActions[human] % info.lines.length] ?? '';
+    events.push({ type: 'info', text: `Ahora cuida ${info.name} (${info.role}). «${line}»` });
+    return { state: { ...s, activeHuman: human }, events };
+  }
+
+  if (s.pan.activity === 'sleeping') {
+    return finalize(wake(s, events), events);
+  }
+  if (s.pan.activity !== 'idle') {
+    events.push({ type: 'info', text: 'Pan está ocupada. Espera a que termine.' });
+    return { state: s, events };
+  }
+
+  const human = s.activeHuman;
+  switch (action.type) {
+    case 'feed': {
+      s = { ...s, scene: 'house' };
+      s = moveTo(s, HOUSE_SPOTS.bowl.x + 40, HOUSE_SPOTS.bowl.y);
+      const outcome = feedOutcome(s.needs);
+      if (outcome === 'overfed') {
+        events.push(
+          { type: 'tip', text: 'Pan ya está llena. Darle de más puede causarle sobrepeso.' },
+          { type: 'sound', name: 'soft-no' },
+        );
+        s = withPoints(s, events, feedPoints(outcome, human), 'Sobrealimentación');
+        break;
+      }
+      if (outcome === 'notHungry') {
+        events.push({
+          type: 'tip',
+          text: 'Pan no tiene hambre ahora. Respetar sus horarios de comida la mantiene sana.',
+        });
+        break;
+      }
+      s = { ...s, needs: applyDelta(s.needs, EFFECTS.feed) };
+      s = withPoints(s, events, feedPoints(outcome, human), 'Comida a su hora');
+      s = startActivity(s, 'eating', ACTIVITY_SECONDS.eating);
+      s = incStat(s, 'feeds', human);
+      s = care(s, events, 'sofia');
+      events.push({ type: 'sound', name: 'action' });
+      break;
+    }
+    case 'water': {
+      s = { ...s, scene: 'house' };
+      s = moveTo(s, HOUSE_SPOTS.water.x + 40, HOUSE_SPOTS.water.y);
+      const pts = waterPoints(s.needs, human);
+      if (pts === 0) {
+        events.push({ type: 'info', text: 'Pan no tiene sed ahora, pero su agua sigue fresca y disponible.' });
+        break;
+      }
+      s = { ...s, needs: applyDelta(s.needs, EFFECTS.water) };
+      s = withPoints(s, events, pts, 'Agua fresca');
+      s = startActivity(s, 'drinking', ACTIVITY_SECONDS.drinking);
+      s = care(s, events, 'sofia');
+      events.push({ type: 'sound', name: 'action' });
+      break;
+    }
+    case 'walk': {
+      if (s.needs.rest < THRESHOLDS.exhaustedBelow) {
+        events.push({ type: 'tip', text: 'Pan está agotada. Primero necesita dormir.' });
+        break;
+      }
+      s = { ...s, scene: 'park' };
+      s = moveTo(s, 120, 440);
+      const seconds = human === 'tomas' ? ACTIVITY_SECONDS.walkingLong : ACTIVITY_SECONDS.walking;
+      s = startActivity(s, 'walking', seconds);
+      events.push(
+        { type: 'info', text: `${HUMANS[human].name} le pone el arnés a Pan y salen a pasear.` },
+        { type: 'sound', name: 'bark' },
+      );
+      break;
+    }
+    case 'play': {
+      const outcome = playOutcome(s.needs);
+      if (outcome === 'exhausted') {
+        events.push(
+          { type: 'tip', text: 'Pan está agotada. Hacerla correr así no es sano: déjala dormir.' },
+          { type: 'sound', name: 'soft-no' },
+        );
+        s = withPoints(s, events, playPoints(outcome), 'Correr agotada');
+        break;
+      }
+      s = { ...s, needs: applyDelta(s.needs, EFFECTS.play) };
+      s = withPoints(s, events, playPoints(outcome), 'Juego y carreras');
+      s = startActivity(s, 'playing', ACTIVITY_SECONDS.playing);
+      s = care(s, events, 'rosa');
+      events.push({ type: 'sound', name: 'bark' });
+      break;
+    }
+    case 'sleep': {
+      s = { ...s, scene: 'house' };
+      s = moveTo(s, HOUSE_SPOTS.bed.x, HOUSE_SPOTS.bed.y);
+      if (s.needs.rest >= 85) {
+        events.push({ type: 'info', text: 'Pan no tiene sueño ahora. Prefiere jugar un rato.' });
+        break;
+      }
+      s = withPoints(s, events, sleepPoints(s.needs), 'Siesta reparadora');
+      const seconds = human === 'rosa' ? ACTIVITY_SECONDS.sleepingFast : ACTIVITY_SECONDS.sleeping;
+      s = startActivity(s, 'sleeping', seconds);
+      s = incStat(s, 'naps', human);
+      s = care(s, events, 'rosa');
+      events.push({ type: 'sound', name: 'yawn' });
+      break;
+    }
+    case 'social': {
+      s = { ...s, scene: 'park' };
+      const dog =
+        action.dog === 'nearest'
+          ? nearestDog(s.dogs, s.pan.x, s.pan.y)
+          : s.dogs.find((d) => d.id === action.dog);
+      if (!dog) break;
+      const w = willingness(dog, action.kind, s.needs);
+      if (!w.ok) {
+        events.push({ type: 'tip', text: w.tip }, { type: 'sound', name: 'soft-no' });
+        break;
+      }
+      const effect =
+        action.kind === 'greet'
+          ? EFFECTS.socialGreet
+          : action.kind === 'play'
+            ? EFFECTS.socialPlay
+            : EFFECTS.socialRun;
+      s = {
+        ...s,
+        needs: applyDelta(s.needs, effect),
+        dogs: s.dogs.map((d) => (d.id === dog.id ? applyInteraction(d, action.kind) : d)),
+        stats: { ...s.stats, socials: s.stats.socials + 1, dogsMet: { ...s.stats.dogsMet, [dog.id]: true } },
+      };
+      s = moveTo(s, dog.x - 50, dog.y);
+      s = { ...s, pan: { ...s.pan, partner: dog.id, facing: 1 } };
+      s = startActivity(s, 'socializing', ACTIVITY_SECONDS.socializing);
+      const verb = action.kind === 'greet' ? 'saluda a' : action.kind === 'play' ? 'juega con' : 'corre con';
+      s = withPoints(s, events, POINTS.social, `Pan ${verb} ${DOG_INFO[dog.id].name}`);
+      events.push({ type: 'sound', name: 'bark' });
+      break;
+    }
+    case 'travel': {
+      const scene = s.scene === 'house' ? 'park' : 'house';
+      s = { ...s, scene, pan: { ...s.pan, x: WORLD.homeSpot.x, y: WORLD.homeSpot.y } };
+      events.push({ type: 'info', text: scene === 'park' ? 'Llegaron al parque.' : 'De vuelta en casa.' });
+      break;
+    }
+  }
+  return finalize(s, events);
+}

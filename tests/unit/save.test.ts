@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import { createInitialState } from '../../src/core/state';
+import {
+  defaultOptions,
+  loadOptions,
+  OPTIONS_KEY,
+  saveOptions,
+} from '../../src/persistence/options';
+import {
+  deserialize,
+  loadGame,
+  SAVE_KEY,
+  saveGame,
+  serialize,
+  sha256Hex,
+  type KeyValueStore,
+} from '../../src/persistence/save';
+
+class MemoryStore implements KeyValueStore {
+  map = new Map<string, string>();
+  getItem(k: string) {
+    return this.map.get(k) ?? null;
+  }
+  setItem(k: string, v: string) {
+    this.map.set(k, v);
+  }
+  removeItem(k: string) {
+    this.map.delete(k);
+  }
+}
+
+const brokenStore: KeyValueStore = {
+  getItem: () => {
+    throw new Error('sin acceso');
+  },
+  setItem: () => {
+    throw new Error('cuota llena');
+  },
+  removeItem: () => {
+    throw new Error('sin acceso');
+  },
+};
+
+describe('persistence', () => {
+  it('sha256 conocido', async () => {
+    expect(await sha256Hex('abc')).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
+  });
+
+  it('guarda y carga un estado válido', async () => {
+    const store = new MemoryStore();
+    const state = { ...createInitialState(), score: 42 };
+    expect(await saveGame(store, state)).toBe(true);
+    const r = await loadGame(store);
+    expect(r.status).toBe('ok');
+    if (r.status === 'ok') expect(r.state).toEqual(state);
+  });
+
+  it('reporta vacío', async () => {
+    expect((await loadGame(new MemoryStore())).status).toBe('empty');
+    expect((await deserialize('')).status).toBe('empty');
+  });
+
+  it('descarta datos corruptos y los borra', async () => {
+    const store = new MemoryStore();
+    store.setItem(SAVE_KEY, '{no es json');
+    expect((await loadGame(store)).status).toBe('corrupt');
+    expect(store.getItem(SAVE_KEY)).toBeNull();
+  });
+
+  it('detecta checksum alterado', async () => {
+    const raw = JSON.parse(await serialize(createInitialState()));
+    raw.data = raw.data.replace('"score":0', '"score":9999');
+    const r = await deserialize(JSON.stringify(raw));
+    expect(r).toEqual({ status: 'corrupt', reason: 'checksum no coincide' });
+  });
+
+  it('rechaza versión, tamaño y datos fuera de rango', async () => {
+    expect((await deserialize(JSON.stringify({ version: 99, checksum: 'x', data: '' }))).status).toBe('corrupt');
+    expect((await deserialize('x'.repeat(200_000))).status).toBe('corrupt');
+    const bad = JSON.stringify({ ...createInitialState(), score: -5 });
+    const env = JSON.stringify({ version: 1, checksum: await sha256Hex(bad), data: bad });
+    expect(await deserialize(env)).toEqual({ status: 'corrupt', reason: 'datos fuera de rango' });
+    const notJson = 'hola';
+    const env2 = JSON.stringify({ version: 1, checksum: await sha256Hex(notJson), data: notJson });
+    expect(await deserialize(env2)).toEqual({ status: 'corrupt', reason: 'datos internos inválidos' });
+  });
+
+  it('tolera almacenamiento inaccesible', async () => {
+    expect(await saveGame(brokenStore, createInitialState())).toBe(false);
+    expect((await loadGame(brokenStore)).status).toBe('empty');
+    const corruptButLocked: KeyValueStore = { ...brokenStore, getItem: () => 'basura' };
+    expect((await loadGame(corruptButLocked)).status).toBe('corrupt');
+  });
+
+  it('opciones: carga, valida y usa valores por defecto', () => {
+    const store = new MemoryStore();
+    const def = defaultOptions(true);
+    expect(def.reducedMotion).toBe(true);
+    expect(loadOptions(store, def)).toBe(def);
+    saveOptions(store, { ...def, muted: true });
+    expect(loadOptions(store, def).muted).toBe(true);
+    store.setItem(OPTIONS_KEY, '{"musicVolume": 9}');
+    expect(loadOptions(store, def)).toBe(def);
+    store.setItem(OPTIONS_KEY, '{malo');
+    expect(loadOptions(store, def)).toBe(def);
+    expect(() => saveOptions(brokenStore, def)).not.toThrow();
+  });
+});

@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { applyInteraction, createDogs, nearestDog, updateDogs, willingness } from '../../src/core/dogs-ai';
+import type { DogId, DogState, Needs } from '../../src/core/types';
+
+const needs: Needs = { hunger: 50, thirst: 50, walk: 50, exercise: 50, rest: 50, happiness: 50 };
+const dog = (id: DogId, over: Partial<DogState> = {}): DogState => {
+  const d = createDogs().find((x) => x.id === id);
+  if (!d) throw new Error('perro inexistente');
+  return { ...d, ...over };
+};
+
+describe('dogs-ai', () => {
+  it('Toby juega si tiene energía', () => {
+    expect(willingness(dog('toby'), 'run', needs).ok).toBe(true);
+    expect(willingness(dog('toby', { energy: 5 }), 'play', needs).ok).toBe(false);
+  });
+
+  it('Luna necesita confianza para jugar y correr', () => {
+    expect(willingness(dog('luna'), 'greet', needs).ok).toBe(true);
+    expect(willingness(dog('luna'), 'play', needs).ok).toBe(false);
+    expect(willingness(dog('luna', { trust: 2 }), 'play', needs).ok).toBe(true);
+    expect(willingness(dog('luna', { trust: 2 }), 'run', needs).ok).toBe(false);
+    expect(willingness(dog('luna', { trust: 4 }), 'run', needs).ok).toBe(true);
+    expect(applyInteraction(dog('luna'), 'greet').trust).toBe(1);
+    expect(applyInteraction(dog('luna'), 'play').trust).toBe(0.5);
+  });
+
+  it('Coco no corre y descansa si está cansado', () => {
+    expect(willingness(dog('coco'), 'run', needs).ok).toBe(false);
+    expect(willingness(dog('coco', { energy: 30 }), 'play', needs).ok).toBe(false);
+    expect(willingness(dog('coco', { energy: 30 }), 'greet', needs).ok).toBe(true);
+    expect(willingness(dog('coco', { energy: 5 }), 'greet', needs).ok).toBe(false);
+    expect(willingness(dog('coco', { energy: 80 }), 'play', needs).ok).toBe(true);
+  });
+
+  it('respeta pausas y el cansancio de Pan', () => {
+    expect(willingness(dog('toby', { cooldown: 2 }), 'greet', needs).ok).toBe(false);
+    expect(willingness(dog('toby'), 'play', { ...needs, rest: 5 }).ok).toBe(false);
+    expect(willingness(dog('toby'), 'greet', { ...needs, rest: 5 }).ok).toBe(true);
+  });
+
+  it('interactuar gasta energía y activa la pausa', () => {
+    const after = applyInteraction(dog('toby'), 'run');
+    expect(after.energy).toBeLessThan(100);
+    expect(after.cooldown).toBeGreaterThan(0);
+    expect(after.trust).toBe(0);
+  });
+
+  it('encuentra el perrito más cercano', () => {
+    expect(nearestDog(createDogs(), 210, 430)?.id).toBe('toby');
+    expect(nearestDog([], 0, 0)).toBeUndefined();
+  });
+
+  it('se mueven de forma determinista y recuperan energía', () => {
+    const dogs = createDogs().map((d) => ({ ...d, energy: 50, cooldown: 1 }));
+    const a = updateDogs(dogs, 0.5, 1, 100);
+    const b = updateDogs(dogs, 0.5, 1, 100);
+    expect(a).toEqual(b);
+    expect(a.seed).not.toBe(1);
+    let state = a;
+    for (let i = 0; i < 200; i++) state = updateDogs(state.dogs, 0.1, state.seed, 800);
+    expect(state.dogs.every((d) => d.energy > 50 && d.cooldown === 0)).toBe(true);
+  });
+});

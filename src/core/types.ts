@@ -1,0 +1,117 @@
+export const NEED_KEYS = ['hunger', 'thirst', 'walk', 'exercise', 'rest', 'happiness'] as const;
+export type NeedKey = (typeof NEED_KEYS)[number];
+export type Needs = Record<NeedKey, number>;
+
+export const HUMAN_IDS = ['sofia', 'tomas', 'rosa'] as const;
+export type HumanId = (typeof HUMAN_IDS)[number];
+
+export const DOG_IDS = ['toby', 'luna', 'coco'] as const;
+export type DogId = (typeof DOG_IDS)[number];
+
+export type SocialKind = 'greet' | 'play' | 'run';
+export type Scene = 'house' | 'park';
+
+export type Activity =
+  | 'idle'
+  | 'eating'
+  | 'drinking'
+  | 'walking'
+  | 'playing'
+  | 'sleeping'
+  | 'socializing';
+
+export type Mood =
+  | 'feliz'
+  | 'tranquila'
+  | 'hambrienta'
+  | 'sedienta'
+  | 'aburrida'
+  | 'cansada'
+  | 'con sueño'
+  | 'durmiendo'
+  | 'triste';
+
+export interface PanState {
+  x: number;
+  y: number;
+  facing: 1 | -1;
+  activity: Activity;
+  activityLeft: number;
+  activityTotal: number;
+  /** Perrito con el que socializa, si corresponde. */
+  partner: DogId | null;
+  /** Segundos restantes de la animación de lengüetazo. */
+  lickLeft: number;
+}
+
+export interface DogState {
+  id: DogId;
+  x: number;
+  y: number;
+  targetX: number;
+  targetY: number;
+  energy: number;
+  cooldown: number;
+  /** Solo relevante para Luna (tímida). */
+  trust: number;
+}
+
+export interface Stats {
+  feeds: Record<HumanId, number>;
+  walks: Record<HumanId, number>;
+  naps: Record<HumanId, number>;
+  licks: Record<HumanId, number>;
+  careActions: Record<HumanId, number>;
+  dogsMet: Record<DogId, boolean>;
+  socials: number;
+  exemplary: number;
+}
+
+export interface GameState {
+  needs: Needs;
+  score: number;
+  scene: Scene;
+  activeHuman: HumanId;
+  bonds: Record<HumanId, number>;
+  pan: PanState;
+  dogs: DogState[];
+  /** Posición en el ciclo día/noche, de 0 a 1. */
+  dayPhase: number;
+  elapsed: number;
+  zeroTimers: Record<Exclude<NeedKey, 'happiness'>, number>;
+  exemplaryTimer: number;
+  stats: Stats;
+  milestones: string[];
+  rngSeed: number;
+}
+
+export type Action =
+  | { type: 'feed' }
+  | { type: 'water' }
+  | { type: 'walk' }
+  | { type: 'play' }
+  | { type: 'sleep' }
+  | { type: 'social'; dog: DogId | 'nearest'; kind: SocialKind }
+  | { type: 'switchHuman'; human?: HumanId }
+  | { type: 'travel' };
+
+export type GameEvent =
+  | { type: 'points'; delta: number; reason: string }
+  | { type: 'tip'; text: string }
+  | { type: 'info'; text: string }
+  | { type: 'lick'; human: HumanId }
+  | { type: 'milestone'; id: string }
+  | { type: 'sound'; name: SoundName };
+
+export type SoundName = 'action' | 'lick' | 'soft-no' | 'milestone' | 'yawn' | 'bark';
+
+export interface StepInput {
+  /** Dirección de movimiento de Pan, de −1 a 1 en cada eje. */
+  moveX: number;
+  moveY: number;
+}
+
+export interface Result {
+  state: GameState;
+  events: GameEvent[];
+}
