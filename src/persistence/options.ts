@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import type { KeyValueStore } from './save';
 
+// Modo `jitless`: zod no usa `new Function`/eval. Sin esto, la CSP estricta del
+// build (`script-src 'self'`, sin `unsafe-eval`) lo bloquearía en Firefox y Safari.
+z.config({ jitless: true });
+
 export const OPTIONS_KEY = 'pan-y-su-manada:options';
 
 export const optionsSchema = z.object({
