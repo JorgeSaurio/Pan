@@ -128,4 +128,17 @@ test.describe('Pan y su manada', () => {
     expect(download.suggestedFilename()).toMatch(/^pan-\d{4}-\d{2}-\d{2}-\d+pts\.png$/);
     await expect(page.locator('#log')).toContainText('Foto guardada');
   });
+
+  test('descargar diploma desde el resumen', async ({ page }) => {
+    await newGame(page);
+    await page.keyboard.press('1');
+    await expect.poll(() => score(page)).toBeGreaterThan(0);
+    await page.keyboard.press('p');
+    await page.getByRole('button', { name: 'Terminar sesión' }).click();
+    await expect(page.getByRole('heading', { name: 'Resumen de la sesión' })).toBeVisible();
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Descargar diploma' }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^diploma-pan-\d{4}-\d{2}-\d{2}\.png$/);
+  });
 });

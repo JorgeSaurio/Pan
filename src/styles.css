@@ -492,6 +492,11 @@ dialog::backdrop {
 .tip {
   font-size: 1.1rem;
 }
+.summary-actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  max-width: none;
+}
 
 @media (prefers-reduced-motion: reduce) {
   * {
