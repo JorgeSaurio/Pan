@@ -1,4 +1,4 @@
-import { MILESTONES } from '../core/album';
+import { CATEGORY_LABEL, milestonesByCategory } from '../core/album';
 import { HUMANS } from '../core/content';
 import { DOGS } from '../config/balance';
 import { DOG_INFO } from '../core/dogs-ai';
@@ -228,15 +228,27 @@ export class Hud {
   }
 
   renderAlbum(state: GameState): void {
-    const list = byId('album-list');
-    list.replaceChildren(
-      ...MILESTONES.map((m) => {
-        const unlocked = state.milestones.includes(m.id);
-        return el('li', { className: unlocked ? 'unlocked' : '' }, [
-          el('span', { className: 'state', text: unlocked ? '💕 Logrado:' : '🔒 Bloqueado:' }),
-          el('span', { text: m.title }),
-        ]);
-      }),
-    );
+    const groups = milestonesByCategory().map(({ category, items }) => {
+      const unlockedCount = items.filter((m) => state.milestones.includes(m.id)).length;
+      const heading = el('h3', {
+        className: 'album-category',
+        text: `${CATEGORY_LABEL[category]} · ${unlockedCount}/${items.length}`,
+      });
+      const list = el(
+        'ul',
+        { className: 'album' },
+        items.map((m) => {
+          const unlocked = state.milestones.includes(m.id);
+          const shown = Math.min(m.target, Math.round(m.progress(state)));
+          return el('li', { className: unlocked ? 'unlocked' : '' }, [
+            el('span', { className: 'state', text: unlocked ? '💕 Logrado:' : '🔒 Bloqueado:' }),
+            el('span', { text: m.title }),
+            unlocked ? el('span') : el('span', { className: 'album-progress', text: `${shown}/${m.target}` }),
+          ]);
+        }),
+      );
+      return el('div', { className: 'album-group' }, [heading, list]);
+    });
+    byId('album-list').replaceChildren(...groups);
   }
 }

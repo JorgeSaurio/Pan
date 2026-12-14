@@ -13,8 +13,10 @@ import { loadGame, saveGame, type KeyValueStore } from './persistence/save';
 import { drawPan } from './render/pan-sprite';
 import { Renderer } from './render/renderer';
 import { byId, el } from './ui/dom';
+import { renderDiploma } from './ui/diploma';
 import { Hud } from './ui/hud';
 import { applyDocumentOptions, bindOptions, setMutedCheckbox } from './ui/options-ui';
+import { downloadDataUrl, renderPhoto } from './ui/photo';
 
 /** Almacenamiento seguro: si localStorage no está disponible, el juego funciona sin guardar. */
 function createStore(): KeyValueStore {
@@ -233,6 +235,28 @@ function resume(): void {
   canvas.focus();
 }
 
+/** Toma una foto enmarcada del fotograma actual y la descarga como PNG. */
+function takePhoto(): void {
+  if (!state || !inGame) return;
+  const dataUrl = renderPhoto(canvas, state, { highContrast: options.highContrast });
+  const stamp = new Date().toISOString().slice(0, 10);
+  downloadDataUrl(dataUrl, `pan-${stamp}-${state.score}pts.png`);
+  hud.message('¡Foto guardada! Búscala en tus descargas.');
+  hud.flush();
+}
+
+/** Descarga el certificado de cuidador responsable como PNG. */
+function downloadDiploma(): void {
+  if (!state) return;
+  const dataUrl = renderDiploma(state, {
+    highContrast: options.highContrast,
+    totalLicks: totalLicks(state),
+  });
+  if (!dataUrl) return;
+  const stamp = new Date().toISOString().slice(0, 10);
+  downloadDataUrl(dataUrl, `diploma-pan-${stamp}.png`);
+}
+
 function endSession(): void {
   if (!state) return;
   persist();
@@ -351,6 +375,8 @@ function init(): void {
     resume();
   });
   byId('btn-end').addEventListener('click', endSession);
+  byId('btn-photo').addEventListener('click', takePhoto);
+  byId('btn-diploma').addEventListener('click', downloadDiploma);
   byId('btn-album').addEventListener('click', () => {
     if (!state) return;
     hud.renderAlbum(state);
