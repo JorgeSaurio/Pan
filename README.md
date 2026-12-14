@@ -43,7 +43,7 @@ npm audit
 | `P` / `Esc` | Pause |
 | `M` | Mute |
 
-Every action also has a large on-screen button (at least 44 px) for mouse and touch.
+Every action also has a large on-screen button (at least 44 px) for mouse and touch. **Tomar foto** (top-right) downloads a framed PNG of the current scene — nothing is uploaded.
 
 ## Project structure
 ```

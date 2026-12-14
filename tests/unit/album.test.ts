@@ -59,6 +59,7 @@ describe('album', () => {
     });
     const socials50 = MILESTONES.find((m) => m.id === 'socials-50');
     expect(socials50).toBeDefined();
-    expect(Math.min(socials50!.target, Math.round(socials50!.progress(s)))).toBe(50);
+    if (!socials50) throw new Error('hito socials-50 no encontrado');
+    expect(Math.min(socials50.target, Math.round(socials50.progress(s)))).toBe(50);
   });
 });

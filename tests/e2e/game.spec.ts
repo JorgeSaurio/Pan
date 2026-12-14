@@ -118,4 +118,14 @@ test.describe('Pan y su manada', () => {
     await expect(page.locator('#dogs')).toContainText('Confianza 0/4');
     await expect(page.locator('#dogs')).toContainText('Da puntos');
   });
+
+  test('tomar foto descarga un PNG sin errores', async ({ page }) => {
+    await newGame(page);
+    await page.waitForTimeout(300);
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Tomar foto' }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^pan-\d{4}-\d{2}-\d{2}-\d+pts\.png$/);
+    await expect(page.locator('#log')).toContainText('Foto guardada');
+  });
 });
