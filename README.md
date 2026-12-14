@@ -1,5 +1,7 @@
 # Pan y su manada 🐶❤️
 
+![version](https://img.shields.io/github/v/tag/JorgeSaurio/Pan?label=version&color=a8430b)
+
 *"Pan and her pack"*: a 2D browser game about **responsible pet care**. The game itself is in Spanish.
 
 The main character is Pan, a real tricolor dog drawn in code from her photos. Three people look after her, and at the park she meets Toby, Luna and Coco.
