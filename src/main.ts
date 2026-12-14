@@ -4,6 +4,7 @@ import { AUTOSAVE_SECONDS, MAX_DELTA_SECONDS, SPEED_MULTIPLIER } from './config/
 import { milestoneTitle } from './core/album';
 import { bondLevel } from './core/bond';
 import { CARE_TIPS, HUMANS } from './core/content';
+import { newSeed, nextRandom } from './core/rng';
 import { act, createInitialState, step } from './core/state';
 import { HUMAN_IDS, type Action, type GameEvent, type GameState } from './core/types';
 import { Keyboard, type Command } from './input/keyboard';
@@ -48,7 +49,12 @@ let lastFrame = 0;
 let animTime = 0;
 let autosaveTimer = 0;
 let heartTimer = 0;
-let session = { startScore: 0, startLicks: 0, startMilestones: [] as string[] };
+let session = {
+  startScore: 0,
+  startLicks: 0,
+  startMilestones: [] as string[],
+  seed: 0,
+};
 
 const canvas = byId<HTMLCanvasElement>('game-canvas');
 const renderer = new Renderer(canvas);
@@ -190,6 +196,7 @@ function startGame(initial: GameState): void {
     startScore: initial.score,
     startLicks: totalLicks(initial),
     startMilestones: [...initial.milestones],
+    seed: initial.rngSeed,
   };
   paused = false;
   inGame = true;
@@ -242,7 +249,8 @@ function endSession(): void {
       ? fresh.map((m) => el('li', { text: milestoneTitle(m) }))
       : [el('li', { text: 'Esta vez no hubo hitos nuevos. ¡Pan te quiere igual!' })]),
   );
-  const tip = CARE_TIPS[Math.floor(Math.random() * CARE_TIPS.length)] ?? CARE_TIPS[0] ?? '';
+  const [tipRoll] = nextRandom(session.seed ^ Math.floor(state.elapsed * 1000));
+  const tip = CARE_TIPS[Math.floor(tipRoll * CARE_TIPS.length)] ?? CARE_TIPS[0] ?? '';
   byId('sum-tip').textContent = tip;
   showScreen('screen-summary');
 }
@@ -304,7 +312,7 @@ function init(): void {
 
   const newGame = (): void => {
     notice.hidden = true;
-    startGame(createInitialState(Math.floor(Math.random() * 1e9)));
+    startGame(createInitialState(newSeed()));
   };
   // Si hay una partida guardada, pedir confirmación antes de sobrescribirla.
   const confirmDialog = byId<HTMLDialogElement>('dialog-confirm-new');
