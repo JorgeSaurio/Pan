@@ -108,6 +108,8 @@ describe('state: acciones de cuidado', () => {
     const s = createInitialState();
     expect(doAct(s, { type: 'switchHuman' }).state.activeHuman).toBe('tomas');
     expect(doAct(s, { type: 'switchHuman', human: 'rosa' }).state.activeHuman).toBe('rosa');
+    const fromRosa = { ...s, activeHuman: 'rosa' as const };
+    expect(doAct(fromRosa, { type: 'switchHuman' }).state.activeHuman).toBe('sofia');
     const sleeping = doAct(withNeeds({ rest: 20 }), { type: 'sleep' }).state;
     expect(doAct(sleeping, { type: 'switchHuman' }).state.pan.activity).toBe('sleeping');
   });
@@ -124,6 +126,19 @@ describe('state: socialización', () => {
     const r = doAct(createInitialState(), { type: 'social', dog: 'toby', kind: 'greet' });
     expect(r.state.score).toBe(POINTS.social);
     expect(r.state.stats.dogsMet.toby).toBe(true);
+    expect(r.state.pan.partner).toBe('toby');
+  });
+
+  it('correr con Toby (dispuesto) suma puntos y aplica el efecto de carrera', () => {
+    const r = doAct(createInitialState(), { type: 'social', dog: 'toby', kind: 'run' });
+    expect(r.state.score).toBe(POINTS.social);
+    expect(r.state.pan.partner).toBe('toby');
+    expect(r.events.some((e) => e.type === 'points')).toBe(true);
+  });
+
+  it('jugar con Toby (dispuesto) suma puntos', () => {
+    const r = doAct(createInitialState(), { type: 'social', dog: 'toby', kind: 'play' });
+    expect(r.state.score).toBe(POINTS.social);
     expect(r.state.pan.partner).toBe('toby');
   });
 
