@@ -4,7 +4,7 @@
 
 The main character is Pan, a real tricolor dog drawn in code from her photos. Three people look after her, and at the park she meets Toby, Luna and Coco.
 
-> Designed in alignment with ISO/IEC 25010, ISO/IEC 27001/27002, OWASP, WCAG 2.x AA (ISO/IEC 40500) and ISO/IEC/IEEE 29119. It is **not certified** by any body.
+> Designed in alignment with ISO/IEC 25010, ISO/IEC 27001/27002, OWASP, WCAG 2.2 AA (ISO/IEC 40500), ISO 21801-1 and ISO/IEC/IEEE 29119. It is **not certified** by any body. See [ACCESSIBILITY-CONFORMANCE.md](ACCESSIBILITY-CONFORMANCE.md) for the WCAG 2.2 A/AA report (axe-core: 0 violations).
 
 ## Play online
 **https://jorgesaurio.github.io/Pan/** (deployed automatically from `main` with GitHub Actions).
@@ -26,7 +26,7 @@ npm run lint
 npm run typecheck
 npm run test:coverage      # Vitest, 85% threshold on src/core and src/persistence
 npx playwright install chromium
-npm run test:e2e           # Playwright against the production build
+npm run test:e2e           # Playwright against the production build (includes axe-core accessibility scans)
 npm audit
 ```
 
@@ -58,6 +58,6 @@ tests/unit       Vitest
 tests/e2e        Playwright
 ```
 
-See also [DECISIONS.md](DECISIONS.md), [SECURITY.md](SECURITY.md), [ACCESSIBILITY.md](ACCESSIBILITY.md) and [CREDITS.md](CREDITS.md).
+See also [DECISIONS.md](DECISIONS.md), [SECURITY.md](SECURITY.md), [ACCESSIBILITY.md](ACCESSIBILITY.md), [ACCESSIBILITY-CONFORMANCE.md](ACCESSIBILITY-CONFORMANCE.md) and [CREDITS.md](CREDITS.md).
 
 *This game is not a substitute for advice from a veterinarian.*
