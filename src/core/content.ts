@@ -55,5 +55,3 @@ export const CARE_TIPS: readonly string[] = [
   'Adoptar es un compromiso de muchos años: piénsalo con calma y en familia.',
   'Nunca lo dejes dentro de un auto al sol, ni siquiera por unos minutos.',
 ];
-
-export const VET_NOTE = 'Este juego no reemplaza el consejo de un médico veterinario.';
