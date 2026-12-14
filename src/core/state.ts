@@ -266,7 +266,8 @@ export function step(state: GameState, dt: number, input: StepInput): Result {
       }
     }
   } else {
-    next = { ...next, dogs: updateDogs(next.dogs, dt, next.rngSeed, next.pan.x).dogs };
+    const moved = updateDogs(next.dogs, dt, next.rngSeed, next.pan.x);
+    next = { ...next, dogs: moved.dogs, rngSeed: moved.seed };
   }
 
   if (next.pan.activity !== 'idle' && next.pan.activityLeft <= 0) {
