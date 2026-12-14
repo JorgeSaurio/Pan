@@ -1,0 +1,20 @@
+{
+  "name": "Pan y su manada",
+  "short_name": "Pan",
+  "description": "Juego 2D sobre el cuidado responsable de los animales, protagonizado por Pan.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#fff7ec",
+  "theme_color": "#a8430b",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any"
+    }
+  ]
+}
