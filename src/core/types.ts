@@ -5,6 +5,11 @@ export type Needs = Record<NeedKey, number>;
 export const HUMAN_IDS = ['sofia', 'tomas', 'rosa'] as const;
 export type HumanId = (typeof HUMAN_IDS)[number];
 
+/** Objeto con un valor por persona; centraliza la forma { sofia, tomas, rosa }. */
+export function zeroPerHuman(): Record<HumanId, number> {
+  return { sofia: 0, tomas: 0, rosa: 0 };
+}
+
 export const DOG_IDS = ['toby', 'luna', 'coco'] as const;
 export type DogId = (typeof DOG_IDS)[number];
 

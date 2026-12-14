@@ -34,6 +34,7 @@ import {
 } from './scoring';
 import {
   HUMAN_IDS,
+  zeroPerHuman,
   type Action,
   type Activity,
   type DogState,
@@ -45,7 +46,7 @@ import {
   type StepInput,
 } from './types';
 
-const perHuman = (): Record<HumanId, number> => ({ sofia: 0, tomas: 0, rosa: 0 });
+const perHuman = (): Record<HumanId, number> => zeroPerHuman();
 
 /** Puntos fijos del escenario de la casa. */
 export const HOUSE_SPOTS = {
@@ -266,7 +267,8 @@ export function step(state: GameState, dt: number, input: StepInput): Result {
       }
     }
   } else {
-    next = { ...next, dogs: updateDogs(next.dogs, dt, next.rngSeed, next.pan.x).dogs };
+    const moved = updateDogs(next.dogs, dt, next.rngSeed, next.pan.x);
+    next = { ...next, dogs: moved.dogs, rngSeed: moved.seed };
   }
 
   if (next.pan.activity !== 'idle' && next.pan.activityLeft <= 0) {

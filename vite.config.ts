@@ -32,9 +32,27 @@ function cspPlugin(): Plugin {
   };
 }
 
+/**
+ * WebKit (Safari) bloquea con CSP estricta (`style-src 'self'`) un
+ * `<link rel="stylesheet" crossorigin>` del mismo origen, como si fuera
+ * cross-origin. Vite añade `crossorigin` a los assets; para hojas de estilo
+ * del mismo origen sobra, así que lo quitamos del HTML generado.
+ */
+function stripStylesheetCrossoriginPlugin(): Plugin {
+  return {
+    name: 'strip-stylesheet-crossorigin',
+    apply: 'build',
+    enforce: 'post',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (html) => html.replace(/(<link[^>]*rel="stylesheet"[^>]*?)\scrossorigin(?=[\s>])/gi, '$1'),
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [cspPlugin()],
+  plugins: [cspPlugin(), stripStylesheetCrossoriginPlugin()],
   build: {
     target: 'es2022',
     sourcemap: false,
