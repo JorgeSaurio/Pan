@@ -49,6 +49,10 @@ export class Hud {
   private readonly dogStatus = new Map<DogId, HTMLElement>();
   /** Mensajes pendientes de anunciar juntos (un evento no tapa al anterior). */
   private pending: string[] = [];
+  /** Última vez (ms) que se refrescó el HUD; evita escrituras de DOM en cada frame. */
+  private lastRefresh = -Infinity;
+  /** Intervalo mínimo entre refrescos del HUD (≈10 Hz basta para barras y textos). */
+  private static readonly REFRESH_MS = 100;
 
   constructor(private readonly onAction: (a: Action) => void) {
     this.buildNeeds();
@@ -146,6 +150,10 @@ export class Hud {
   }
 
   update(state: GameState): void {
+    // El HUD se llama cada frame; limitar las escrituras de DOM a ~10 Hz.
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - this.lastRefresh < Hud.REFRESH_MS) return;
+    this.lastRefresh = now;
     for (const key of NEED_KEYS) {
       const row = this.rows.get(key);
       if (!row) continue;
@@ -216,6 +224,7 @@ export class Hud {
 
   clearLog(): void {
     this.log.replaceChildren();
+    this.lastRefresh = -Infinity;
   }
 
   renderAlbum(state: GameState): void {
