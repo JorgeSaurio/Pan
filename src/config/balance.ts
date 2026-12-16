@@ -121,6 +121,16 @@ export const BOND = {
   lickEveryAtMax: 8,
 } as const;
 
+/**
+ * Puntos fijos del escenario de la casa: dónde están el plato, el bebedero y la cama.
+ * Viven en config (no en core) para que la capa de dibujo no dependa de la lógica de juego.
+ */
+export const HOUSE_SPOTS = {
+  bowl: { x: 250, y: 440 },
+  water: { x: 340, y: 450 },
+  bed: { x: 760, y: 430 },
+} as const;
+
 /** Movimiento en el escenario (unidades lógicas del lienzo). */
 export const WORLD = {
   width: 960,
