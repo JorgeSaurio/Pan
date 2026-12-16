@@ -1,12 +1,13 @@
 import './styles.css';
+import { buildSessionSummary, pickCareTip, totalLicks } from './app/presenter';
 import { AudioEngine } from './audio/audio';
 import { AUTOSAVE_SECONDS, MAX_DELTA_SECONDS, SPEED_MULTIPLIER } from './config/balance';
 import { milestoneTitle } from './core/album';
 import { bondLevel } from './core/bond';
-import { CARE_TIPS, HUMANS } from './core/content';
-import { newSeed, nextRandom } from './core/rng';
+import { HUMANS } from './core/content';
+import { newSeed } from './core/rng';
 import { act, createInitialState, step } from './core/state';
-import { HUMAN_IDS, type Action, type GameEvent, type GameState } from './core/types';
+import { type Action, type GameEvent, type GameState } from './core/types';
 import { Keyboard, type Command } from './input/keyboard';
 import { defaultOptions, loadOptions, saveOptions, type Options } from './persistence/options';
 import { loadGame, saveGame, type KeyValueStore } from './persistence/save';
@@ -74,10 +75,6 @@ function showScreen(id: ScreenId): void {
     heading.focus();
   }
   if (id === 'screen-start') startHero();
-}
-
-function totalLicks(s: GameState): number {
-  return HUMAN_IDS.reduce((sum, h) => sum + s.stats.licks[h], 0);
 }
 
 function applyOptions(): void {
@@ -189,8 +186,8 @@ function frame(now: number): void {
     const realDt = Math.min(MAX_DELTA_SECONDS, Math.max(0, (now - lastFrame) / 1000));
     lastFrame = now;
     const view = { reducedMotion: options.reducedMotion, highContrast: options.highContrast };
+    const dt = paused ? 0 : realDt * SPEED_MULTIPLIER[options.speed];
     if (!paused) {
-      const dt = realDt * SPEED_MULTIPLIER[options.speed];
       animTime += realDt;
       const r = step(state, dt, keyboard.movement());
       state = r.state;
@@ -213,7 +210,7 @@ function frame(now: number): void {
         renderer.effects.hearts(a.x, a.y, 2);
       }
     }
-    renderer.draw(state, animTime, paused ? 0 : realDt, view);
+    renderer.draw(state, animTime, dt, view);
     requestAnimationFrame(frame);
   } catch (err) {
     // Detener el bucle: si un frame falla, repetirlo solo empeoraría la situación.
@@ -293,18 +290,16 @@ function endSession(): void {
   keyboard.enabled = false;
   audio.stopMusic();
   if (pauseDialog.open) pauseDialog.close();
-  byId('sum-points').textContent = String(Math.max(0, state.score - session.startScore));
-  byId('sum-total').textContent = String(state.score);
-  byId('sum-licks').textContent = String(totalLicks(state) - session.startLicks);
-  const fresh = state.milestones.filter((m) => !session.startMilestones.includes(m));
+  const summary = buildSessionSummary(state, session);
+  byId('sum-points').textContent = String(summary.pointsThisSession);
+  byId('sum-total').textContent = String(summary.totalScore);
+  byId('sum-licks').textContent = String(summary.licksThisSession);
   byId('sum-milestones').replaceChildren(
-    ...(fresh.length > 0
-      ? fresh.map((m) => el('li', { text: milestoneTitle(m) }))
+    ...(summary.newMilestones.length > 0
+      ? summary.newMilestones.map((m) => el('li', { text: milestoneTitle(m) }))
       : [el('li', { text: 'Esta vez no hubo hitos nuevos. ¡Pan te quiere igual!' })]),
   );
-  const [tipRoll] = nextRandom(session.seed ^ Math.floor(state.elapsed * 1000));
-  const tip = CARE_TIPS[Math.floor(tipRoll * CARE_TIPS.length)] ?? CARE_TIPS[0] ?? '';
-  byId('sum-tip').textContent = tip;
+  byId('sum-tip').textContent = pickCareTip(session.seed, state.elapsed);
   showScreen('screen-summary');
 }
 
