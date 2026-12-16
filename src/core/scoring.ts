@@ -5,6 +5,7 @@ import {
   THRESHOLDS,
   ZERO_PENALTY_INTERVAL,
 } from '../config/balance';
+import { HUMANS } from '../config/entities';
 import type { GameState, HumanId, Needs } from './types';
 
 /** Suma puntos sin permitir que el puntaje baje de 0. */
@@ -13,7 +14,8 @@ export function addScore(score: number, delta: number): number {
 }
 
 function specialtyPoints(base: number, human: HumanId): number {
-  return human === 'sofia' ? Math.round(base * HUMAN_BONUS.feedPointsMultiplier) : base;
+  const applies = HUMANS[human].specialty === 'feeding';
+  return applies ? Math.round(base * HUMAN_BONUS.feedPointsMultiplier) : base;
 }
 
 export type FeedOutcome = 'ok' | 'notHungry' | 'overfed';

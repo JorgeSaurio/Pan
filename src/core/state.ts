@@ -12,6 +12,7 @@ import {
 import { newMilestones } from './album';
 import { gainBond } from './bond';
 import { HUMANS } from './content';
+import { specialistFor, type HumanSpecialty } from '../config/entities';
 import {
   applyInteraction,
   createDogs,
@@ -130,11 +131,11 @@ function moveTo(state: GameState, x: number, y: number): GameState {
 function care(
   state: GameState,
   events: GameEvent[],
-  specialty: HumanId,
+  specialty: HumanSpecialty,
   human: HumanId = state.activeHuman,
 ): GameState {
   const careCount = state.stats.careActions[human] + 1;
-  const { bond, lick } = gainBond(state.bonds[human], specialty === human, careCount);
+  const { bond, lick } = gainBond(state.bonds[human], specialistFor(specialty) === human, careCount);
   let next: GameState = {
     ...state,
     bonds: { ...state.bonds, [human]: bond },
@@ -192,7 +193,7 @@ function completeActivity(state: GameState, events: GameEvent[]): GameState {
     if (reward > 0) {
       next = withPoints(next, events, reward, 'Paseo completado');
       next = incStat(next, 'walks', by);
-      next = care(next, events, 'tomas', by);
+      next = care(next, events, 'walks', by);
     }
     events.push({
       type: 'info',
@@ -201,7 +202,7 @@ function completeActivity(state: GameState, events: GameEvent[]): GameState {
   } else if (activity === 'sleeping') {
     next = withPoints(next, events, reward, 'Siesta reparadora');
     next = incStat(next, 'naps', by);
-    next = care(next, events, 'rosa', by);
+    next = care(next, events, 'comfort', by);
     events.push({ type: 'info', text: 'Pan despertó descansada y estirándose.' });
   }
   return next;
@@ -350,7 +351,7 @@ export function act(state: GameState, action: Action): Result {
       s = withPoints(s, events, feedPoints(outcome, human), 'Comida a su hora');
       s = startActivity(s, 'eating', ACTIVITY_SECONDS.eating);
       s = incStat(s, 'feeds', human);
-      s = care(s, events, 'sofia');
+      s = care(s, events, 'feeding', human);
       events.push({ type: 'sound', name: 'action' });
       break;
     }
@@ -367,7 +368,7 @@ export function act(state: GameState, action: Action): Result {
       s = { ...s, needs: applyDelta(s.needs, EFFECTS.water) };
       s = withPoints(s, events, pts, 'Agua fresca');
       s = startActivity(s, 'drinking', ACTIVITY_SECONDS.drinking);
-      s = care(s, events, 'sofia');
+      s = care(s, events, 'feeding', human);
       events.push({ type: 'sound', name: 'action' });
       break;
     }
@@ -378,7 +379,7 @@ export function act(state: GameState, action: Action): Result {
       }
       s = { ...s, scene: 'park' };
       s = moveTo(s, 120, 440);
-      const seconds = human === 'tomas' ? ACTIVITY_SECONDS.walkingLong : ACTIVITY_SECONDS.walking;
+      const seconds = HUMANS[human].specialty === 'walks' ? ACTIVITY_SECONDS.walkingLong : ACTIVITY_SECONDS.walking;
       const reward = walkPoints(s.needs);
       s = startActivity(s, 'walking', seconds, reward);
       if (reward === 0) {
@@ -412,7 +413,7 @@ export function act(state: GameState, action: Action): Result {
         });
       } else {
         s = withPoints(s, events, playPoints(outcome), 'Juego y carreras');
-        s = care(s, events, 'rosa');
+        s = care(s, events, 'comfort', human);
       }
       events.push({ type: 'sound', name: 'bark' });
       break;
@@ -423,7 +424,7 @@ export function act(state: GameState, action: Action): Result {
         break;
       }
       s = moveTo({ ...s, scene: 'house' }, HOUSE_SPOTS.bed.x, HOUSE_SPOTS.bed.y);
-      const seconds = human === 'rosa' ? ACTIVITY_SECONDS.sleepingFast : ACTIVITY_SECONDS.sleeping;
+      const seconds = HUMANS[human].specialty === 'comfort' ? ACTIVITY_SECONDS.sleepingFast : ACTIVITY_SECONDS.sleeping;
       // Puntos, siesta y vínculo se acreditan solo si duerme hasta el final.
       s = startActivity(s, 'sleeping', seconds, sleepPoints(s.needs));
       events.push({ type: 'sound', name: 'yawn' });

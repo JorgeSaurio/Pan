@@ -1,19 +1,19 @@
+import type { DogId, HumanId, SocialKind } from '../config/ids';
+
+// Identificadores y uniones primitivas viven en config (fuente única). Se re-exportan
+// aquí para que el resto del código siga importando los tipos desde core/types.
+export { DOG_IDS, HUMAN_IDS, SOCIAL_KINDS } from '../config/ids';
+export type { DogId, HumanId, SocialKind } from '../config/ids';
+
 export const NEED_KEYS = ['hunger', 'thirst', 'walk', 'exercise', 'rest', 'happiness'] as const;
 export type NeedKey = (typeof NEED_KEYS)[number];
 export type Needs = Record<NeedKey, number>;
-
-export const HUMAN_IDS = ['sofia', 'tomas', 'rosa'] as const;
-export type HumanId = (typeof HUMAN_IDS)[number];
 
 /** Objeto con un valor por persona; centraliza la forma { sofia, tomas, rosa }. */
 export function zeroPerHuman(): Record<HumanId, number> {
   return { sofia: 0, tomas: 0, rosa: 0 };
 }
 
-export const DOG_IDS = ['toby', 'luna', 'coco'] as const;
-export type DogId = (typeof DOG_IDS)[number];
-
-export type SocialKind = 'greet' | 'play' | 'run';
 export type Scene = 'house' | 'park';
 
 export type Activity =
@@ -55,7 +55,7 @@ export interface DogState {
   targetY: number;
   energy: number;
   cooldown: number;
-  /** Solo relevante para Luna (tímida). */
+  /** Solo relevante si el perrito tiene mecánica de confianza (Luna). */
   trust: number;
   /** Segundos hasta que socializar con este perrito vuelva a dar puntos. */
   socialReady: number;
