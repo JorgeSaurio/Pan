@@ -1,8 +1,8 @@
 # Accessibility Conformance Report (ACR)
 
 **Product:** Pan y su manada ("Pan and her pack")
-**Version:** 0.1.0
-**Report date:** 2026-12-14
+**Version:** 0.2.0
+**Report date:** 2026-12-16
 **Standards:** WCAG 2.2 level AA (ISO/IEC 40500) and ISO 9241-110/210; cognitive accessibility informed by ISO 21801-1.
 **Method:** Automated scan with axe-core 4.10 (`@axe-core/playwright`) across all seven views, tagged `wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa`; plus manual code review of the UI layer.
 

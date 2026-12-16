@@ -1,5 +1,4 @@
-import { NIGHT_START, WORLD } from '../config/balance';
-import { HOUSE_SPOTS } from '../core/state';
+import { NIGHT_START, HOUSE_SPOTS, WORLD } from '../config/balance';
 import { SCENE_COLORS as S } from './palette';
 
 const W = WORLD.width;

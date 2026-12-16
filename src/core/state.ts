@@ -3,6 +3,7 @@ import {
   DAY_LENGTH_SECONDS,
   DOGS,
   EFFECTS,
+  HOUSE_SPOTS,
   INITIAL_NEEDS,
   POINTS,
   THRESHOLDS,
@@ -47,13 +48,6 @@ import {
 } from './types';
 
 const perHuman = (): Record<HumanId, number> => zeroPerHuman();
-
-/** Puntos fijos del escenario de la casa. */
-export const HOUSE_SPOTS = {
-  bowl: { x: 250, y: 440 },
-  water: { x: 340, y: 450 },
-  bed: { x: 760, y: 430 },
-} as const;
 
 export function createInitialState(seed = 12345): GameState {
   return {
@@ -252,23 +246,18 @@ export function step(state: GameState, dt: number, input: StepInput): Result {
   }
   next = { ...next, pan };
 
-  if (next.scene === 'park') {
-    const moved = updateDogs(next.dogs, dt, next.rngSeed, next.pan.x);
-    next = { ...next, dogs: moved.dogs, rngSeed: moved.seed };
-    if (pan.activity === 'socializing' && pan.partner) {
-      const partner = next.dogs.find((d) => d.id === pan.partner);
-      if (partner) {
-        pan = {
-          ...next.pan,
-          x: clampX(partner.x - DOGS.partnerGap * next.pan.facing),
-          y: partner.y,
-        };
-        next = { ...next, pan };
-      }
+  const moved = updateDogs(next.dogs, dt, next.rngSeed, next.pan.x);
+  next = { ...next, dogs: moved.dogs, rngSeed: moved.seed };
+  if (next.scene === 'park' && pan.activity === 'socializing' && pan.partner) {
+    const partner = next.dogs.find((d) => d.id === pan.partner);
+    if (partner) {
+      pan = {
+        ...next.pan,
+        x: clampX(partner.x - DOGS.partnerGap * next.pan.facing),
+        y: partner.y,
+      };
+      next = { ...next, pan };
     }
-  } else {
-    const moved = updateDogs(next.dogs, dt, next.rngSeed, next.pan.x);
-    next = { ...next, dogs: moved.dogs, rngSeed: moved.seed };
   }
 
   if (next.pan.activity !== 'idle' && next.pan.activityLeft <= 0) {

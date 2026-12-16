@@ -138,12 +138,16 @@ function handleEvents(events: GameEvent[]): void {
 
 function dispatch(action: Action): void {
   if (!state || paused) return;
-  audio.unlock();
-  const r = act(state, action);
-  state = r.state;
-  handleEvents(r.events);
-  hud.update(state);
-  hud.flush();
+  try {
+    audio.unlock();
+    const r = act(state, action);
+    state = r.state;
+    handleEvents(r.events);
+    hud.update(state);
+    hud.flush();
+  } catch (err) {
+    reportFatal(err);
+  }
 }
 
 function onCommand(c: Command): void {
@@ -159,37 +163,62 @@ function onCommand(c: Command): void {
 
 /* ---------- Bucle principal ---------- */
 
+/** Evita que un fallo persistente inunde la consola o el registro con mensajes repetidos. */
+let fatalReported = false;
+
+/**
+ * Un error inesperado en el bucle o en un manejador no debe congelar el juego en silencio.
+ * Guarda el último estado bueno, informa al jugador y (en el bucle) detiene la simulación
+ * en lugar de reintentar cada frame.
+ */
+function reportFatal(err: unknown): void {
+  if (typeof console !== 'undefined') console.error('[Pan] Error inesperado:', err);
+  if (fatalReported) return;
+  fatalReported = true;
+  persist();
+  hud.message(
+    'Ocurrió un problema inesperado. Tu progreso quedó guardado: recarga la página para continuar.',
+    'tip',
+  );
+  hud.flush();
+}
+
 function frame(now: number): void {
   if (!inGame || !state) return;
-  const realDt = Math.min(MAX_DELTA_SECONDS, Math.max(0, (now - lastFrame) / 1000));
-  lastFrame = now;
-  const view = { reducedMotion: options.reducedMotion, highContrast: options.highContrast };
-  if (!paused) {
-    const dt = realDt * SPEED_MULTIPLIER[options.speed];
-    animTime += realDt;
-    const r = step(state, dt, keyboard.movement());
-    state = r.state;
-    handleEvents(r.events);
-    hud.update(state);
-    hud.flush();
-    autosaveTimer += dt;
-    if (autosaveTimer >= AUTOSAVE_SECONDS) {
-      autosaveTimer = 0;
-      persist();
+  try {
+    const realDt = Math.min(MAX_DELTA_SECONDS, Math.max(0, (now - lastFrame) / 1000));
+    lastFrame = now;
+    const view = { reducedMotion: options.reducedMotion, highContrast: options.highContrast };
+    if (!paused) {
+      const dt = realDt * SPEED_MULTIPLIER[options.speed];
+      animTime += realDt;
+      const r = step(state, dt, keyboard.movement());
+      state = r.state;
+      handleEvents(r.events);
+      hud.update(state);
+      hud.flush();
+      autosaveTimer += dt;
+      if (autosaveTimer >= AUTOSAVE_SECONDS) {
+        autosaveTimer = 0;
+        persist();
+      }
+      heartTimer += dt;
+      if (
+        heartTimer > 4 &&
+        state.pan.activity === 'idle' &&
+        bondLevel(state.bonds[state.activeHuman]) >= 3
+      ) {
+        heartTimer = 0;
+        const a = renderer.panAnchor(state);
+        renderer.effects.hearts(a.x, a.y, 2);
+      }
     }
-    heartTimer += dt;
-    if (
-      heartTimer > 4 &&
-      state.pan.activity === 'idle' &&
-      bondLevel(state.bonds[state.activeHuman]) >= 3
-    ) {
-      heartTimer = 0;
-      const a = renderer.panAnchor(state);
-      renderer.effects.hearts(a.x, a.y, 2);
-    }
+    renderer.draw(state, animTime, paused ? 0 : realDt, view);
+    requestAnimationFrame(frame);
+  } catch (err) {
+    // Detener el bucle: si un frame falla, repetirlo solo empeoraría la situación.
+    reportFatal(err);
   }
-  renderer.draw(state, animTime, paused ? 0 : realDt, view);
-  requestAnimationFrame(frame);
 }
 
 function startGame(initial: GameState): void {
@@ -318,6 +347,13 @@ function startHero(): void {
 /* ---------- Conexión de la interfaz ---------- */
 
 function init(): void {
+  // Red de seguridad global: ningún error inesperado debe dejar la página muda.
+  // Solo errores de ejecución (e.error), no fallos de carga de recursos.
+  window.addEventListener('error', (e) => {
+    if (e.error) reportFatal(e.error);
+  });
+  window.addEventListener('unhandledrejection', (e) => reportFatal(e.reason));
+
   applyOptions();
   bindOptions(options, (o) => {
     options = o;
