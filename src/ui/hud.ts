@@ -1,6 +1,6 @@
 import { CATEGORY_LABEL, milestonesByCategory } from '../core/album';
 import { HUMANS } from '../core/content';
-import { DOGS } from '../config/balance';
+import { DOG_ENTITIES } from '../config/entities';
 import { DOG_INFO } from '../core/dogs-ai';
 import { computeMood, isNight } from '../core/needs';
 import {
@@ -187,8 +187,9 @@ export class Hud {
       const node = this.dogStatus.get(dog.id);
       if (!node) continue;
       const parts = [`Energía ${Math.round(dog.energy)}`];
-      if (dog.id === 'luna') {
-        const goal = DOGS.luna.trustForRun;
+      const dogma = DOG_ENTITIES[dog.id].rules;
+      if (dogma.trustMax !== undefined && dogma.trustForRun !== undefined) {
+        const goal = dogma.trustForRun;
         parts.push(
           dog.trust >= goal ? 'Confianza máxima' : `Confianza ${Math.floor(dog.trust)}/${goal}`,
         );

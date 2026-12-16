@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DOG_IDS, HUMAN_IDS, type DogId, type HumanId } from '../config/ids';
 import type { GameState } from '../core/types';
 import { sha256Hex } from './sha256';
 
@@ -18,9 +19,10 @@ const MAX_SAVE_BYTES = 64 * 1024;
 const need = z.number().finite().min(0).max(100);
 const nonNeg = z.number().finite().min(0).max(1e9);
 const count = z.number().int().min(0).max(1e9);
-const humanEnum = z.enum(['sofia', 'tomas', 'rosa']);
-const dogEnum = z.enum(['toby', 'luna', 'coco']);
-const perHuman = (schema: z.ZodNumber) => z.object({ sofia: schema, tomas: schema, rosa: schema });
+const humanEnum = z.enum(HUMAN_IDS);
+const dogEnum = z.enum(DOG_IDS);
+const perHuman = <T extends z.ZodTypeAny>(schema: T) =>
+  z.object(Object.fromEntries(HUMAN_IDS.map((h) => [h, schema])) as { [K in HumanId]: T });
 const coord = z.number().finite().min(-100).max(2000);
 
 const dogSchema = z.object({
@@ -69,7 +71,7 @@ export const gameStateSchema = z.object({
     by: humanEnum.default('sofia'),
     reward: count.default(0),
   }),
-  dogs: z.array(dogSchema).length(3),
+  dogs: z.array(dogSchema).length(DOG_IDS.length),
   dayPhase: z.number().finite().min(0).max(1),
   elapsed: nonNeg,
   zeroTimers: z.object({
@@ -86,7 +88,9 @@ export const gameStateSchema = z.object({
     naps: perHuman(count),
     licks: perHuman(count),
     careActions: perHuman(count),
-    dogsMet: z.object({ toby: z.boolean(), luna: z.boolean(), coco: z.boolean() }),
+    dogsMet: z.object(
+      Object.fromEntries(DOG_IDS.map((d) => [d, z.boolean()])) as { [K in DogId]: z.ZodBoolean },
+    ),
     socials: count,
     exemplary: count,
   }),
