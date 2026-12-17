@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ACTIVITY_SECONDS, POINTS } from '../../src/config/balance';
+import { ACTIVITY_SECONDS, DAY_LENGTH_SECONDS, POINTS, SNACK } from '../../src/config/balance';
 import { milestoneTitle } from '../../src/core/album';
 import { act, createInitialState, step } from '../../src/core/state';
-import type { Action, GameState, Needs } from '../../src/core/types';
+import type { Action, DogId, GameState, Needs } from '../../src/core/types';
 
 const still = { moveX: 0, moveY: 0 };
 const withNeeds = (over: Partial<Needs>, s = createInitialState()): GameState => ({
@@ -164,11 +164,21 @@ describe('state: socialización', () => {
     expect(run(later, 3).pan.partner).toBeNull();
   });
 
-  it('desbloquea el hito de toda la manada', () => {
+  it('desbloquea el hito de toda la manada (todos los perros de todos los escenarios)', () => {
     let s = createInitialState();
-    for (const dog of ['toby', 'luna', 'coco'] as const) {
-      s = doAct(s, { type: 'social', dog, kind: 'greet' }).state;
-      s = run(s, 5);
+    // La manada completa abarca perros del parque, la playa y el paraíso.
+    const byScene: Record<string, readonly DogId[]> = {
+      park: ['toby', 'luna', 'coco'],
+      beach: ['coral', 'marea'],
+      paradise: ['copito', 'canela'],
+    };
+    for (const [scene, ids] of Object.entries(byScene)) {
+      s = { ...s, scene: scene as GameState['scene'] };
+      // La playa/paraíso requieren puntaje solo para viajar; aquí simulamos estar allí.
+      for (const dog of ids) {
+        s = doAct(s, { type: 'social', dog, kind: 'greet' }).state;
+        s = run(s, 5);
+      }
     }
     expect(s.milestones).toContain('met-all-dogs');
     expect(milestoneTitle('met-all-dogs')).toMatch(/manada/);
@@ -225,6 +235,73 @@ describe('state: tiempo, vínculo y límites', () => {
     const s = run(createInitialState(), 240, 0.5);
     expect(s.dayPhase).toBeGreaterThanOrEqual(0);
     expect(s.dayPhase).toBeLessThan(1);
+  });
+});
+
+describe('state: premios (snack)', () => {
+  it('un premio suma 15 puntos extra y un poco de felicidad', () => {
+    const r = doAct(createInitialState(), { type: 'snack' });
+    expect(r.state.score).toBe(POINTS.snack);
+    expect(r.state.snackFoodToday).toBeGreaterThan(0);
+    expect(r.state.needs.happiness).toBeGreaterThan(createInitialState().needs.happiness);
+  });
+
+  it('los premios se topan al 10 % de la comida diaria', () => {
+    let s = createInitialState();
+    // Muchos premios seguidos en el mismo día: deja de dar puntos al agotar el cupo.
+    for (let i = 0; i < 10; i++) s = doAct(s, { type: 'snack' }).state;
+    const cap = Math.floor(SNACK.dailyFoodUnits * SNACK.dailyFoodFraction);
+    expect(s.snackFoodToday).toBeLessThanOrEqual(cap);
+    const before = s.score;
+    const blocked = doAct(s, { type: 'snack' });
+    expect(blocked.state.score).toBe(before);
+    expect(blocked.events.some((e) => e.type === 'tip')).toBe(true);
+  });
+
+  it('el cupo de premios se reinicia al cambiar el día de juego', () => {
+    let s = createInitialState();
+    for (let i = 0; i < 10; i++) s = doAct(s, { type: 'snack' }).state;
+    const fullDay = s.snackFoodToday;
+    // Avanza más de un día completo de juego.
+    s = run(s, DAY_LENGTH_SECONDS + 1, 0.5);
+    expect(s.snackDay).toBeGreaterThanOrEqual(1);
+    expect(s.snackFoodToday).toBeLessThan(fullDay);
+  });
+});
+
+describe('state: escenarios desbloqueables', () => {
+  it('con 150 puntos el viaje abre la playa', () => {
+    const s = { ...createInitialState(), score: 150 };
+    const r = doAct(s, { type: 'travel' });
+    expect(r.state.scene).toBe('park');
+    const toBeach = doAct(r.state, { type: 'travel' });
+    expect(toBeach.state.scene).toBe('beach');
+  });
+
+  it('con 250 puntos se llega al paraíso perruno', () => {
+    let s: GameState = { ...createInitialState(), score: 250 };
+    const seen: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      s = doAct(s, { type: 'travel' }).state;
+      seen.push(s.scene);
+    }
+    expect(seen).toContain('beach');
+    expect(seen).toContain('paradise');
+  });
+
+  it('sin 150 puntos no se puede entrar a la playa', () => {
+    let s = { ...createInitialState(), score: 149 };
+    for (let i = 0; i < 6; i++) s = doAct(s, { type: 'travel' }).state;
+    expect(s.scene).not.toBe('beach');
+    expect(s.scene).not.toBe('paradise');
+  });
+
+  it('se puede socializar (jugar con perritos) en la playa', () => {
+    const s: GameState = { ...createInitialState(), score: 150, scene: 'beach' };
+    const r = doAct(s, { type: 'social', dog: 'coral', kind: 'greet' });
+    expect(r.state.scene).toBe('beach');
+    expect(r.state.pan.partner).toBe('coral');
+    expect(r.state.stats.dogsMet.coral).toBe(true);
   });
 });
 

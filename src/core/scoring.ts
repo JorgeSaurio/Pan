@@ -1,10 +1,13 @@
 import {
+  EFFECTS,
   EXEMPLARY_SECONDS,
   HUMAN_BONUS,
   POINTS,
+  SNACK,
   THRESHOLDS,
   ZERO_PENALTY_INTERVAL,
 } from '../config/balance';
+import { HUMANS } from '../config/entities';
 import type { GameState, HumanId, Needs } from './types';
 
 /** Suma puntos sin permitir que el puntaje baje de 0. */
@@ -13,7 +16,8 @@ export function addScore(score: number, delta: number): number {
 }
 
 function specialtyPoints(base: number, human: HumanId): number {
-  return human === 'sofia' ? Math.round(base * HUMAN_BONUS.feedPointsMultiplier) : base;
+  const applies = HUMANS[human].specialty === 'feeding';
+  return applies ? Math.round(base * HUMAN_BONUS.feedPointsMultiplier) : base;
 }
 
 export type FeedOutcome = 'ok' | 'notHungry' | 'overfed';
@@ -90,4 +94,23 @@ export function exemplaryProgress(
   const next = timer + dt;
   if (next >= EXEMPLARY_SECONDS) return { timer: 0, delta: POINTS.exemplary };
   return { timer: next, delta: 0 };
+}
+
+/**
+ * Comida acumulada que pueden aportar los premios en un mismo día de juego.
+ * El 10 % de la comida diaria; redondeado hacia abajo para no pasarse del tope.
+ */
+export function snackDailyFoodCap(): number {
+  return Math.floor(SNACK.dailyFoodUnits * SNACK.dailyFoodFraction);
+}
+
+/**
+ * Un premio nunca debe sumar más del 10 % de la comida diaria. Devuelve la
+ * necesidad de hambre que el premio puede rellenar realmente (puede ser 0 si ya
+ * se usó todo el cupo del día). `foodUsedToday` es la comida ya aportada por
+ * premios en el día en curso.
+ */
+export function snackHungerGain(foodUsedToday: number): number {
+  const remaining = Math.max(0, snackDailyFoodCap() - foodUsedToday);
+  return Math.min(EFFECTS.snack.hunger, remaining);
 }

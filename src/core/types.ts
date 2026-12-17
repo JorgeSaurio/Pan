@@ -1,20 +1,38 @@
+import type { DogId, HumanId, SocialKind } from '../config/ids';
+
+// Identificadores y uniones primitivas viven en config (fuente única). Se re-exportan
+// aquí para que el resto del código siga importando los tipos desde core/types.
+export { DOG_IDS, HUMAN_IDS, SOCIAL_KINDS } from '../config/ids';
+export type { DogId, HumanId, SocialKind } from '../config/ids';
+
 export const NEED_KEYS = ['hunger', 'thirst', 'walk', 'exercise', 'rest', 'happiness'] as const;
 export type NeedKey = (typeof NEED_KEYS)[number];
 export type Needs = Record<NeedKey, number>;
-
-export const HUMAN_IDS = ['sofia', 'tomas', 'rosa'] as const;
-export type HumanId = (typeof HUMAN_IDS)[number];
 
 /** Objeto con un valor por persona; centraliza la forma { sofia, tomas, rosa }. */
 export function zeroPerHuman(): Record<HumanId, number> {
   return { sofia: 0, tomas: 0, rosa: 0 };
 }
 
-export const DOG_IDS = ['toby', 'luna', 'coco'] as const;
-export type DogId = (typeof DOG_IDS)[number];
+/** Perros originales del parque (la "manada" de siempre). */
+export const PARK_DOG_IDS = ['toby', 'luna', 'coco'] as const;
 
-export type SocialKind = 'greet' | 'play' | 'run';
-export type Scene = 'house' | 'park';
+/** Perros de la playa. */
+export const BEACH_DOG_IDS = ['coral', 'marea'] as const;
+
+/** Perros del paraíso perruno. */
+export const PARADISE_DOG_IDS = ['copito', 'canela'] as const;
+
+/** Escenarios visitables. Se desbloquean por puntaje (ver SCENES en config/balance). */
+export type Scene = 'house' | 'park' | 'beach' | 'paradise';
+
+/** Perros presentes en cada escenario (la casa no tiene perritos visibles). */
+export const DOGS_BY_SCENE: Record<Scene, readonly DogId[]> = {
+  house: [],
+  park: PARK_DOG_IDS,
+  beach: BEACH_DOG_IDS,
+  paradise: PARADISE_DOG_IDS,
+};
 
 export type Activity =
   'idle' | 'eating' | 'drinking' | 'walking' | 'playing' | 'sleeping' | 'socializing';
@@ -55,7 +73,7 @@ export interface DogState {
   targetY: number;
   energy: number;
   cooldown: number;
-  /** Solo relevante para Luna (tímida). */
+  /** Solo relevante si el perrito tiene mecánica de confianza (Luna). */
   trust: number;
   /** Segundos hasta que socializar con este perrito vuelva a dar puntos. */
   socialReady: number;
@@ -88,6 +106,10 @@ export interface GameState {
   stats: Stats;
   milestones: string[];
   rngSeed: number;
+  /** Comida (en unidades de hambre) aportada por premios en el día de juego actual. */
+  snackFoodToday: number;
+  /** Índice del día de juego al que corresponde `snackFoodToday` (se reinicia cada ciclo). */
+  snackDay: number;
 }
 
 export type Action =
@@ -98,6 +120,7 @@ export type Action =
   | { type: 'sleep' }
   | { type: 'social'; dog: DogId | 'nearest'; kind: SocialKind }
   | { type: 'switchHuman'; human?: HumanId }
+  | { type: 'snack' }
   | { type: 'travel' };
 
 export type GameEvent =

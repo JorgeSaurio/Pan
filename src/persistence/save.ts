@@ -1,6 +1,14 @@
 import { z } from 'zod';
+import { DOG_IDS, HUMAN_IDS, type HumanId } from '../config/ids';
 import type { GameState } from '../core/types';
+import { createDogs } from '../core/dogs-ai';
 import { sha256Hex } from './sha256';
+
+// Modo `jitless`: zod no usa `new Function`/eval. La CSP estricta del build
+// (`script-src 'self'`, sin `unsafe-eval`) bloquearía el JIT de zod en Firefox/Safari.
+// Debe fijarse ANTES de construir cualquier esquema. Se configura aquí (además de en
+// options.ts) para no depender del orden de imports: este módulo puede cargarse primero.
+z.config({ jitless: true });
 
 export { sha256Hex };
 
@@ -18,10 +26,19 @@ const MAX_SAVE_BYTES = 64 * 1024;
 const need = z.number().finite().min(0).max(100);
 const nonNeg = z.number().finite().min(0).max(1e9);
 const count = z.number().int().min(0).max(1e9);
-const humanEnum = z.enum(['sofia', 'tomas', 'rosa']);
-const dogEnum = z.enum(['toby', 'luna', 'coco']);
-const perHuman = (schema: z.ZodNumber) => z.object({ sofia: schema, tomas: schema, rosa: schema });
+const humanEnum = z.enum(HUMAN_IDS);
+const dogEnum = z.enum(DOG_IDS);
+const perHuman = <T extends z.ZodTypeAny>(schema: T) =>
+  z.object(Object.fromEntries(HUMAN_IDS.map((h) => [h, schema])) as { [K in HumanId]: T });
 const coord = z.number().finite().min(-100).max(2000);
+
+/** Un valor booleano por cada perro, derivado de DOG_IDS (única fuente de verdad). */
+const dogsMetSchema = z.object(
+  Object.fromEntries(DOG_IDS.map((id) => [id, z.boolean()])) as Record<
+    (typeof DOG_IDS)[number],
+    z.ZodBoolean
+  >,
+);
 
 const dogSchema = z.object({
   id: dogEnum,
@@ -46,7 +63,7 @@ export const gameStateSchema = z.object({
     happiness: need,
   }),
   score: count,
-  scene: z.enum(['house', 'park']),
+  scene: z.enum(['house', 'park', 'beach', 'paradise']),
   activeHuman: humanEnum,
   bonds: perHuman(need),
   pan: z.object({
@@ -69,7 +86,7 @@ export const gameStateSchema = z.object({
     by: humanEnum.default('sofia'),
     reward: count.default(0),
   }),
-  dogs: z.array(dogSchema).length(3),
+  dogs: z.array(dogSchema).length(DOG_IDS.length),
   dayPhase: z.number().finite().min(0).max(1),
   elapsed: nonNeg,
   zeroTimers: z.object({
@@ -86,7 +103,7 @@ export const gameStateSchema = z.object({
     naps: perHuman(count),
     licks: perHuman(count),
     careActions: perHuman(count),
-    dogsMet: z.object({ toby: z.boolean(), luna: z.boolean(), coco: z.boolean() }),
+    dogsMet: dogsMetSchema,
     socials: count,
     exemplary: count,
   }),
@@ -99,6 +116,8 @@ export const gameStateSchema = z.object({
     )
     .max(50),
   rngSeed: z.number().int(),
+  snackFoodToday: nonNeg.default(0),
+  snackDay: count.default(0),
 });
 
 const envelopeSchema = z.object({
@@ -117,18 +136,47 @@ export type LoadResult =
   { status: 'ok'; state: GameState } | { status: 'empty' } | { status: 'corrupt'; reason: string };
 
 /**
- * Migra guardados anteriores a 402b407 (sin pan.by). Ese código acreditaba siestas y vínculo
- * al EMPEZAR la actividad, así que una actividad en curso se carga terminada (Pan libre),
- * para no volver a acreditarla al completarse.
+ * Migra guardados de versiones anteriores:
+ *  - Sin `pan.by` (antes de 402b407): una actividad en curso se carga terminada,
+ *    para no volver a acreditar siestas/vínculo al completarse.
+ *  - Con solo 3 perros (antes de la ampliación multi-escenario): se completan los
+ *    perros nuevas en su posición inicial y su `dogsMet`, para no invalidar la partida.
  */
 export function migrate(inner: unknown): unknown {
   if (typeof inner !== 'object' || inner === null) return inner;
-  const pan = (inner as { pan?: unknown }).pan;
-  if (typeof pan !== 'object' || pan === null || 'by' in pan) return inner;
-  return {
-    ...inner,
-    pan: { ...pan, activity: 'idle', activityLeft: 0, activityTotal: 0, partner: null },
-  };
+  const obj = inner as Record<string, unknown>;
+  let next: Record<string, unknown> = obj;
+
+  const pan = obj['pan'];
+  if (typeof pan === 'object' && pan !== null && !('by' in pan)) {
+    next = {
+      ...next,
+      pan: { ...pan, activity: 'idle', activityLeft: 0, activityTotal: 0, partner: null },
+    };
+  }
+
+  const dogs = next['dogs'];
+  if (Array.isArray(dogs) && dogs.length < DOG_IDS.length) {
+    const presentIds = new Set(
+      dogs.map((d) => (typeof d === 'object' && d !== null ? (d as { id?: unknown }).id : null)),
+    );
+    const merged = [...dogs];
+    for (const fresh of createDogs()) {
+      if (!presentIds.has(fresh.id)) merged.push(fresh);
+    }
+    const stats = next['stats'];
+    if (typeof stats === 'object' && stats !== null) {
+      const dogsMet = (stats as { dogsMet?: unknown }).dogsMet;
+      if (typeof dogsMet === 'object' && dogsMet !== null) {
+        const filled: Record<string, boolean> = { ...(dogsMet as Record<string, boolean>) };
+        for (const id of DOG_IDS) if (!(id in filled)) filled[id] = false;
+        next = { ...next, stats: { ...stats, dogsMet: filled } };
+      }
+    }
+    next = { ...next, dogs: merged };
+  }
+
+  return next;
 }
 
 export function deserialize(raw: string | null): LoadResult {

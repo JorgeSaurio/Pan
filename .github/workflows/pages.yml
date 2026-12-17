@@ -1,17 +1,36 @@
 name: Deploy to GitHub Pages
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
-# Mínimo privilegio: el build (que ejecuta npm ci) solo lee; solo deploy puede publicar.
+
+# Mínimo privilegio: la suite de calidad y el build solo leen; el único job que
+# publica es `deploy`, con permisos de Pages.
 permissions:
   contents: read
+
 concurrency:
   group: pages
   cancel-in-progress: false
+
 jobs:
+  quality:
+    # La misma suite que corre en PRs; en el push a main no se duplica en CI.
+    # En publicación basta con Chromium (el resto de motores ya validó en el PR).
+    uses: ./.github/workflows/quality.yml
+    permissions:
+      contents: read
+    with:
+      browsers: 'chromium'
+
   build:
+    # Build y subida del artefacto en un job PROPIO. `actions/deploy-pages` solo ve
+    # los artefactos `github-pages` subidos por un job anterior (no por el suyo mismo).
+    needs: quality
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -19,14 +38,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run lint
-      - run: npm run test:coverage
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --project=chromium
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dist
+
   deploy:
     needs: build
     runs-on: ubuntu-latest

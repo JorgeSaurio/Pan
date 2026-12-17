@@ -1,48 +1,9 @@
-import type { HumanId } from './types';
+import type { HumanEntity } from '../config/entities';
 
-export interface HumanInfo {
-  id: HumanId;
-  name: string;
-  role: string;
-  bonus: string;
-  lines: readonly string[];
-}
-
-export const HUMANS: Record<HumanId, HumanInfo> = {
-  sofia: {
-    id: 'sofia',
-    name: 'Sofía',
-    role: 'Comida y agua',
-    bonus: '+10 % de puntos al alimentar y dar agua',
-    lines: [
-      'El agua fresca siempre tiene que estar disponible.',
-      'Mejor porciones medidas que el plato siempre lleno.',
-      'La comida de las personas puede hacerle daño: chocolate, uva y cebolla, nunca.',
-    ],
-  },
-  tomas: {
-    id: 'tomas',
-    name: 'Tomás',
-    role: 'Paseos',
-    bonus: 'Paseos más largos',
-    lines: [
-      'Con arnés y correa, el paseo es seguro para todos.',
-      'Dejar que olfatee también es parte del paseo: así conoce el mundo.',
-      'En días de calor, mejor pasear temprano o al atardecer.',
-    ],
-  },
-  rosa: {
-    id: 'rosa',
-    name: 'Abuela Rosa',
-    role: 'Juego y descanso',
-    bonus: 'Pan se duerme más rápido',
-    lines: [
-      'Un perrito adulto duerme entre 12 y 14 horas al día.',
-      'Una camita tranquila y abrigada le ayuda a descansar.',
-      'Jugar un rato cada día la mantiene sana y contenta.',
-    ],
-  },
-};
+// El contenido de las personas ahora vive en config/entities (fuente única). Se re-exporta
+// desde aquí para no romper los imports existentes que esperan `HUMANS` en core/content.
+export { HUMANS } from '../config/entities';
+export type HumanInfo = HumanEntity;
 
 /** Consejos reales de cuidado animal para el resumen de sesión. */
 export const CARE_TIPS: readonly string[] = [

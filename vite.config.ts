@@ -156,7 +156,7 @@ export default defineConfig({
     environment: 'node',
     coverage: {
       provider: 'v8',
-      include: ['src/core/**/*.ts', 'src/persistence/**/*.ts'],
+      include: ['src/core/**/*.ts', 'src/persistence/**/*.ts', 'src/app/**/*.ts'],
       thresholds: { lines: 85, functions: 85, branches: 85, statements: 85 },
       reporter: ['text', 'html'],
     },
