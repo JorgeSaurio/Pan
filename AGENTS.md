@@ -57,3 +57,15 @@ E2E: si Playwright se actualiza, `npx playwright install chromium firefox webkit
 - `develop` = `main` funcionalmente al día. **Cero PRs e issues abiertos.** Solo ramas `main` y `develop`.
 - Todo lo de la sesión mergeado: #7 (CI dedup), #10 (headers), #11 (presenter), #13→#20 (data-driven + GameController), #14 (deps), #15 (PWA), #8 (spike TS7, cerrado).
 - Pendiente / próximos pasos posibles: subir TS7 cuando typescript-eslint lo soporte; migrar hosting para activar `_headers`; mejoras de contenido/juego según pida el usuario.
+
+## Backlog para mañana (2026-12-18)
+Interacciones con mouse + ajustes de UI/HUD. Números según los dejó el usuario (no hay #2).
+
+1. **Click en un perrito → ladrido.** Interacción con mouse: al presionar a un perrito emite un ladrido. **Ladridos controlados**: no más de 4 seguidos ni demasiado seguidos en el tiempo; no se le puede obligar a ladrar (respetar el "no quiere").
+3. **Click en la cama → Pan va a dormir.** Igual con el bebedero (agua) y el plato (comida): click en el objeto dispara la acción correspondiente (dormir/beber/comer).
+4. **Necesidades fisiológicas.** Pan necesita hacer pipí y popó: añadir necesidad(es) y un **aviso/alerta** cuando toque. (Implica tocar `NEED_KEYS`/`Needs`, HUD de barras, decay en `step`, y probablemente el save + migración.)
+5. **Avisos como toasts.** Las notificaciones de abajo (puntos, lengüetazos, etc.) pasan a **toast a la izquierda de la pantalla**; al desaparecer se archivan en un log en la parte de abajo (el actual `#log`). Motivo: hoy hay que desplazarse para ver un aviso y se pierde el foco del juego.
+6. **Ancho de la barra de necesidades = ancho del juego.** La barra es más larga que el canvas; igualar (agrandar una o achicar la otra).
+7. **Botones de acción más pequeños**, justo debajo del canvas + barra de necesidades.
+
+Notas de implementación: el click sobre perrito/cama/agua/comida requiere **hit-testing** sobre el canvas (objeto→coordenadas; ya existen `HOUSE_SPOTS` y las posiciones de perros). Los ladridos controlados deben vivir como estado (p. ej. contador/cooldown por perro) y respetar las reglas de `entities.ts`. Coordinar 5/6/7 como un mismo rediseño de layout del HUD. Verificar E2E (hay asserts de `#dogs-panel`, `#travel-label`, `#log`).
