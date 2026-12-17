@@ -3,6 +3,12 @@ import { DOG_IDS, HUMAN_IDS, type DogId, type HumanId } from '../config/ids';
 import type { GameState } from '../core/types';
 import { sha256Hex } from './sha256';
 
+// Modo `jitless`: zod no usa `new Function`/eval. La CSP estricta del build
+// (`script-src 'self'`, sin `unsafe-eval`) bloquearía el JIT de zod en Firefox/Safari.
+// Debe fijarse ANTES de construir cualquier esquema. Se configura aquí (además de en
+// options.ts) para no depender del orden de imports: este módulo puede cargarse primero.
+z.config({ jitless: true });
+
 export { sha256Hex };
 
 /**
