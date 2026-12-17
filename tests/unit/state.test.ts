@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ACTIVITY_SECONDS, DAY_LENGTH_SECONDS, POINTS, SNACK } from '../../src/config/balance';
 import { milestoneTitle } from '../../src/core/album';
 import { act, createInitialState, step } from '../../src/core/state';
-import type { Action, GameState, Needs } from '../../src/core/types';
+import type { Action, DogId, GameState, Needs } from '../../src/core/types';
 
 const still = { moveX: 0, moveY: 0 };
 const withNeeds = (over: Partial<Needs>, s = createInitialState()): GameState => ({
@@ -164,11 +164,21 @@ describe('state: socialización', () => {
     expect(run(later, 3).pan.partner).toBeNull();
   });
 
-  it('desbloquea el hito de toda la manada', () => {
+  it('desbloquea el hito de toda la manada (todos los perros de todos los escenarios)', () => {
     let s = createInitialState();
-    for (const dog of ['toby', 'luna', 'coco'] as const) {
-      s = doAct(s, { type: 'social', dog, kind: 'greet' }).state;
-      s = run(s, 5);
+    // La manada completa abarca perros del parque, la playa y el paraíso.
+    const byScene: Record<string, readonly DogId[]> = {
+      park: ['toby', 'luna', 'coco'],
+      beach: ['coral', 'marea'],
+      paradise: ['copito', 'canela'],
+    };
+    for (const [scene, ids] of Object.entries(byScene)) {
+      s = { ...s, scene: scene as GameState['scene'] };
+      // La playa/paraíso requieren puntaje solo para viajar; aquí simulamos estar allí.
+      for (const dog of ids) {
+        s = doAct(s, { type: 'social', dog, kind: 'greet' }).state;
+        s = run(s, 5);
+      }
     }
     expect(s.milestones).toContain('met-all-dogs');
     expect(milestoneTitle('met-all-dogs')).toMatch(/manada/);
@@ -288,10 +298,10 @@ describe('state: escenarios desbloqueables', () => {
 
   it('se puede socializar (jugar con perritos) en la playa', () => {
     const s: GameState = { ...createInitialState(), score: 150, scene: 'beach' };
-    const r = doAct(s, { type: 'social', dog: 'toby', kind: 'greet' });
+    const r = doAct(s, { type: 'social', dog: 'coral', kind: 'greet' });
     expect(r.state.scene).toBe('beach');
-    expect(r.state.pan.partner).toBe('toby');
-    expect(r.state.stats.dogsMet.toby).toBe(true);
+    expect(r.state.pan.partner).toBe('coral');
+    expect(r.state.stats.dogsMet.coral).toBe(true);
   });
 });
 

@@ -10,8 +10,25 @@ export function zeroPerHuman(): Record<HumanId, number> {
   return { sofia: 0, tomas: 0, rosa: 0 };
 }
 
-export const DOG_IDS = ['toby', 'luna', 'coco'] as const;
+export const DOG_IDS = ['toby', 'luna', 'coco', 'coral', 'marea', 'copito', 'canela'] as const;
 export type DogId = (typeof DOG_IDS)[number];
+
+/** Perros originales del parque (la "manada" de siempre). */
+export const PARK_DOG_IDS = ['toby', 'luna', 'coco'] as const;
+
+/** Perros de la playa. */
+export const BEACH_DOG_IDS = ['coral', 'marea'] as const;
+
+/** Perros del paraíso perruno. */
+export const PARADISE_DOG_IDS = ['copito', 'canela'] as const;
+
+/** Perros presentes en cada escenario (la casa no tiene perritos visibles). */
+export const DOGS_BY_SCENE: Record<Scene, readonly DogId[]> = {
+  house: [],
+  park: PARK_DOG_IDS,
+  beach: BEACH_DOG_IDS,
+  paradise: PARADISE_DOG_IDS,
+};
 
 export type SocialKind = 'greet' | 'play' | 'run';
 /** Escenarios visitables. Se desbloquean por puntaje (ver SCENES en config/balance). */

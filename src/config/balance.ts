@@ -173,6 +173,9 @@ export const DOGS = {  energyMax: 100,
   toby: { minEnergy: 20 },
   luna: { trustForPlay: 2, trustForRun: 4, trustMax: 10 },
   coco: { minEnergyGreet: 15, minEnergyPlay: 50 },
+  coral: { minEnergy: 20 },
+  marea: { minEnergyPlay: 40 },
+  copito: { minEnergyRun: 30 },
 } as const;
 
 /**

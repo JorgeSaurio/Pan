@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyInteraction,
   createDogs,
+  dogsInScene,
   nearestDog,
   updateDogs,
   willingness,
@@ -66,5 +67,35 @@ describe('dogs-ai', () => {
     let state = a;
     for (let i = 0; i < 200; i++) state = updateDogs(state.dogs, 0.1, state.seed, 800);
     expect(state.dogs.every((d) => d.energy > 50 && d.cooldown === 0)).toBe(true);
+  });
+
+  it('crea los 7 perros y los reparte por escenario', () => {
+    expect(createDogs().map((d) => d.id)).toEqual([
+      'toby',
+      'luna',
+      'coco',
+      'coral',
+      'marea',
+      'copito',
+      'canela',
+    ]);
+    const dogs = createDogs();
+    expect(dogsInScene(dogs, 'house')).toHaveLength(0);
+    expect(dogsInScene(dogs, 'park').map((d) => d.id)).toEqual(['toby', 'luna', 'coco']);
+    expect(dogsInScene(dogs, 'beach').map((d) => d.id)).toEqual(['coral', 'marea']);
+    expect(dogsInScene(dogs, 'paradise').map((d) => d.id)).toEqual(['copito', 'canela']);
+  });
+
+  it('los perros nuevos tienen su propia voluntad', () => {
+    // Coral no juega si está nadando (poca energía).
+    expect(willingness(dog('coral'), 'play', needs).ok).toBe(true);
+    expect(willingness(dog('coral', { energy: 5 }), 'play', needs).ok).toBe(false);
+    // Marea es mayor: no corre.
+    expect(willingness(dog('marea'), 'run', needs).ok).toBe(false);
+    // Copito corre si tiene energía suficiente.
+    expect(willingness(dog('copito', { energy: 10 }), 'run', needs).ok).toBe(false);
+    expect(willingness(dog('copito'), 'run', needs).ok).toBe(true);
+    // Canela es sociable.
+    expect(willingness(dog('canela'), 'play', needs).ok).toBe(true);
   });
 });

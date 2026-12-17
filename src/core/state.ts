@@ -17,6 +17,7 @@ import {
   applyInteraction,
   createDogs,
   DOG_INFO,
+  dogsInScene,
   nearestDog,
   updateDogs,
   willingness,
@@ -82,7 +83,15 @@ export function createInitialState(seed = 12345): GameState {
       naps: perHuman(),
       licks: perHuman(),
       careActions: perHuman(),
-      dogsMet: { toby: false, luna: false, coco: false },
+      dogsMet: {
+        toby: false,
+        luna: false,
+        coco: false,
+        coral: false,
+        marea: false,
+        copito: false,
+        canela: false,
+      },
       socials: 0,
       exemplary: 0,
     },
@@ -310,9 +319,12 @@ function wake(state: GameState, events: GameEvent[]): GameState {
  * en vez de uno «cercano» a la posición de Pan dentro de la casa.
  */
 function pickPartner(s: GameState, kind: SocialKind): DogState | undefined {
-  if (s.scene !== 'house') return nearestDog(s.dogs, s.pan.x, s.pan.y);
-  const willing = s.dogs.filter((d) => willingness(d, kind, s.needs).ok);
-  return willing.find((d) => d.socialReady <= 0) ?? willing[0] ?? s.dogs[0];
+  // En casa no se ven perros, pero la tecla 6 permite saludar a la manada del
+  // parque (lleva a Pan allí). En el resto de escenarios, el perro más cercano.
+  const pool = dogsInScene(s.dogs, s.scene === 'house' ? 'park' : s.scene);
+  if (s.scene !== 'house') return nearestDog(pool, s.pan.x, s.pan.y);
+  const willing = pool.filter((d) => willingness(d, kind, s.needs).ok);
+  return willing.find((d) => d.socialReady <= 0) ?? willing[0] ?? pool[0];
 }
 
 /** Aplica una acción del jugador. */
@@ -441,10 +453,11 @@ export function act(state: GameState, action: Action): Result {
       break;
     }
     case 'social': {
+      // En casa no hay perros visibles: socializar apunta a la manada del parque
+      // (lleva a Pan allí). En otros escenarios, solo a los perros presentes.
+      const pool = dogsInScene(s.dogs, s.scene === 'house' ? 'park' : s.scene);
       const dog =
-        action.dog === 'nearest'
-          ? pickPartner(s, action.kind)
-          : s.dogs.find((d) => d.id === action.dog);
+        action.dog === 'nearest' ? pickPartner(s, action.kind) : pool.find((d) => d.id === action.dog);
       if (!dog) break;
       const w = willingness(dog, action.kind, s.needs);
       if (!w.ok) {

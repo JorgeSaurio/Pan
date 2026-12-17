@@ -1,7 +1,7 @@
 import { CATEGORY_LABEL, milestonesByCategory } from '../core/album';
 import { HUMANS } from '../core/content';
 import { DOGS, SCENES } from '../config/balance';
-import { DOG_INFO } from '../core/dogs-ai';
+import { DOG_INFO, dogsInScene } from '../core/dogs-ai';
 import { computeMood, isNight } from '../core/needs';
 import { nextScene } from '../core/scene-access';
 import {
@@ -49,6 +49,7 @@ export class Hud {
   private readonly log = byId('log');
   private readonly announcer = byId('announcer');
   private readonly dogStatus = new Map<DogId, HTMLElement>();
+  private readonly dogCards = new Map<DogId, HTMLElement>();
   /** Mensajes pendientes de anunciar juntos (un evento no tapa al anterior). */
   private pending: string[] = [];
   /** Última vez (ms) que se refrescó el HUD; evita escrituras de DOM en cada frame. */
@@ -142,13 +143,13 @@ export class Hud {
       }
       const status = el('p', { className: 'dog-status', text: '' });
       this.dogStatus.set(id, status);
-      box.appendChild(
-        el('div', { className: 'dog-card' }, [
-          el('h3', { text: `${info.name} (${info.trait})` }),
-          status,
-          row,
-        ]),
-      );
+      const card = el('div', { className: 'dog-card' }, [
+        el('h3', { text: `${info.name} (${info.trait})` }),
+        status,
+        row,
+      ]);
+      this.dogCards.set(id, card);
+      box.appendChild(card);
     }
   }
 
@@ -183,8 +184,7 @@ export class Hud {
     if (!this.dogsPanel.hidden) {
       setText(this.dogsTitle, `La manada · ${SCENES[state.scene].label}`);
       this.updateDogs(state);
-    }
-    const target = nextScene(state.scene, state.score);
+    }    const target = nextScene(state.scene, state.score);
     setText(
       this.travelLabel,
       target === state.scene ? 'Sin otros escenarios' : `Ir a ${SCENES[target].label}`,
@@ -193,9 +193,12 @@ export class Hud {
 
   /** Estado legible de cada perrito: por qué podría negarse y si da puntos ahora. */
   private updateDogs(state: GameState): void {
+    const present = new Set(dogsInScene(state.dogs, state.scene).map((d) => d.id));
     for (const dog of state.dogs) {
       const node = this.dogStatus.get(dog.id);
-      if (!node) continue;
+      const card = this.dogCards.get(dog.id);
+      if (card) card.hidden = !present.has(dog.id);
+      if (!node || !present.has(dog.id)) continue;
       const parts = [`Energía ${Math.round(dog.energy)}`];
       if (dog.id === 'luna') {
         const goal = DOGS.luna.trustForRun;
