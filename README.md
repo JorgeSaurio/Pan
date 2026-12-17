@@ -27,8 +27,8 @@ npm run preview      # serves the build (with the CSP active) at http://localhos
 npm run lint
 npm run typecheck
 npm run test:coverage      # Vitest, 85% threshold on src/core and src/persistence
-npx playwright install chromium
-npm run test:e2e           # Playwright against the production build (includes axe-core accessibility scans)
+npx playwright install     # all three engines (chromium, firefox, webkit)
+npm run test:e2e           # Playwright against the production build (includes axe-core scans and an offline/PWA test)
 npm audit
 ```
 
@@ -46,6 +46,9 @@ npm audit
 | `M` | Mute |
 
 Every action also has a large on-screen button (at least 44 px) for mouse and touch. **Tomar foto** (top-right) downloads a framed PNG of the current scene; at the end of a session, **Descargar diploma** produces a printable "Certificado de Cuidador Responsable". Nothing is uploaded.
+
+## Offline / PWA
+The production build registers a service worker (`sw.js`, generated at build time by `vite.config.ts`) that caches the app shell and the hashed assets on first visit. After that the game opens and is fully playable **without a network connection**. The build CSP allows it via `worker-src 'self'`; `script-src`/`style-src` stay `'self'` (no `unsafe-*`). The service worker is production-only (the dev server is untouched).
 
 ## Project structure
 ```
