@@ -16,6 +16,7 @@ import { HUMANS } from './content';
 import { specialistFor, type HumanSpecialty } from '../config/entities';
 import {
   applyInteraction,
+  bark as barkDog,
   createDogs,
   DOG_INFO,
   dogsInScene,
@@ -340,6 +341,26 @@ export function act(state: GameState, action: Action): Result {
     const line = info.lines[s.stats.careActions[human] % info.lines.length] ?? '';
     events.push({ type: 'info', text: `Ahora cuida ${info.name} (${info.role}). «${line}»` });
     return { state: { ...s, activeHuman: human }, events };
+  }
+
+  if (action.type === 'bark') {
+    // Ladrido por click: solo perritos presentes en el escenario y siempre controlado.
+    const dog = dogsInScene(s.dogs, s.scene).find((d) => d.id === action.dog);
+    if (!dog) return { state: s, events };
+    const r = barkDog(dog);
+    if (!r.ok) {
+      events.push({ type: 'tip', text: r.tip }, { type: 'sound', name: 'soft-no' });
+      return { state: s, events };
+    }
+    const name = DOG_INFO[dog.id].name;
+    events.push(
+      { type: 'info', text: `¡${name} ladra contento al verte! 🐶` },
+      { type: 'sound', name: 'bark' },
+    );
+    return {
+      state: { ...s, dogs: s.dogs.map((d) => (d.id === dog.id ? r.dog : d)) },
+      events,
+    };
   }
 
   if (s.pan.activity === 'sleeping') {

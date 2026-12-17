@@ -77,6 +77,12 @@ export interface DogState {
   trust: number;
   /** Segundos hasta que socializar con este perrito vuelva a dar puntos. */
   socialReady: number;
+  /** Ladridos seguidos en la racha actual (click sobre el perro). */
+  barksInRow: number;
+  /** Segundos hasta que pueda volver a ladrar (pausa entre ladridos o descanso). */
+  barkCooldown: number;
+  /** Segundos desde el último ladrido; reinicia la racha si pasa mucho tiempo. */
+  barkIdle: number;
 }
 
 export interface Stats {
@@ -119,6 +125,7 @@ export type Action =
   | { type: 'play' }
   | { type: 'sleep' }
   | { type: 'social'; dog: DogId | 'nearest'; kind: SocialKind }
+  | { type: 'bark'; dog: DogId }
   | { type: 'switchHuman'; human?: HumanId }
   | { type: 'snack' }
   | { type: 'travel' };

@@ -161,6 +161,24 @@ export const WORLD = {
   homeSpot: { x: 480, y: 420 },
 } as const;
 
+/**
+ * Ladridos controlados (click sobre un perrito). No se puede forzar: el perrito
+ * ladra como máximo `maxInRow` veces seguidas, con un pequeño intervalo entre
+ * ladridos y un descanso obligatorio al completar la racha.
+ */
+export const BARK = {
+  /** Máximo de ladridos seguidos antes de necesitar un descanso. */
+  maxInRow: 4,
+  /** Pequeña pausa entre ladridos (evita el spam y suena natural). */
+  gapSeconds: 3,
+  /** Descanso obligatorio tras completar la racha (no se le puede obligar). */
+  restSeconds: 10,
+  /** Si deja de ladrar este tiempo, la racha se reinicia. */
+  chainIdleSeconds: 6,
+  /** Energía mínima para ladrar: un perro agotado no ladra. */
+  minEnergy: 20,
+} as const;
+
 /** Otros perritos: ajustes compartidos. Las reglas por perrito viven en config/entities. */
 export const DOGS = {
   energyMax: 100,

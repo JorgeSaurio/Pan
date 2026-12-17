@@ -36,7 +36,6 @@ export interface RendererPort {
   effects: EffectsPort;
   reset(): void;
 }
-
 /** Puerto de audio sintetizado. */
 export interface AudioPort {
   unlock(): void;
