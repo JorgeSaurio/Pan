@@ -1,0 +1,32 @@
+name: Quality gate
+
+# Suite de calidad definida UNA sola vez. `ci.yml` (pull requests) y `pages.yml`
+# (publicación) la invocan, así no se mantienen dos copias del mismo pipeline.
+on:
+  workflow_call:
+    inputs:
+      browsers:
+        description: 'Motores de Playwright a instalar/ejecutar (separados por espacio).'
+        type: string
+        default: 'chromium firefox webkit'
+    # Solo lee el repositorio: el job que publica declara permisos extra aparte.
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:coverage
+      - run: npm run build
+      - run: npm audit --audit-level=high
+      - run: npx playwright install --with-deps ${{ inputs.browsers }}
+      - run: npx playwright test ${{ inputs.browsers == 'chromium' && '--project=chromium' || '' }}

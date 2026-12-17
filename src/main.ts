@@ -1,12 +1,13 @@
 import './styles.css';
+import { buildSessionSummary, pickCareTip, totalLicks } from './app/presenter';
 import { AudioEngine } from './audio/audio';
 import { AUTOSAVE_SECONDS, MAX_DELTA_SECONDS, SPEED_MULTIPLIER } from './config/balance';
 import { milestoneTitle } from './core/album';
 import { bondLevel } from './core/bond';
-import { CARE_TIPS, HUMANS } from './core/content';
-import { newSeed, nextRandom } from './core/rng';
+import { HUMANS } from './core/content';
+import { newSeed } from './core/rng';
 import { act, createInitialState, step } from './core/state';
-import { HUMAN_IDS, type Action, type GameEvent, type GameState } from './core/types';
+import { type Action, type GameEvent, type GameState } from './core/types';
 import { Keyboard, type Command } from './input/keyboard';
 import { defaultOptions, loadOptions, saveOptions, type Options } from './persistence/options';
 import { loadGame, saveGame, type KeyValueStore } from './persistence/save';
@@ -16,7 +17,8 @@ import { byId, el } from './ui/dom';
 import { renderDiploma } from './ui/diploma';
 import { Hud } from './ui/hud';
 import { applyDocumentOptions, bindOptions, setMutedCheckbox } from './ui/options-ui';
-import { downloadDataUrl, renderPhoto } from './ui/photo';
+import { renderPhoto } from './ui/photo';
+import { showPreview, takePendingDownload } from './ui/preview';
 
 /** Almacenamiento seguro: si localStorage no está disponible, el juego funciona sin guardar. */
 function createStore(): KeyValueStore {
@@ -74,10 +76,6 @@ function showScreen(id: ScreenId): void {
     heading.focus();
   }
   if (id === 'screen-start') startHero();
-}
-
-function totalLicks(s: GameState): number {
-  return HUMAN_IDS.reduce((sum, h) => sum + s.stats.licks[h], 0);
 }
 
 function applyOptions(): void {
@@ -189,8 +187,8 @@ function frame(now: number): void {
     const realDt = Math.min(MAX_DELTA_SECONDS, Math.max(0, (now - lastFrame) / 1000));
     lastFrame = now;
     const view = { reducedMotion: options.reducedMotion, highContrast: options.highContrast };
+    const dt = paused ? 0 : realDt * SPEED_MULTIPLIER[options.speed];
     if (!paused) {
-      const dt = realDt * SPEED_MULTIPLIER[options.speed];
       animTime += realDt;
       const r = step(state, dt, keyboard.movement());
       state = r.state;
@@ -213,7 +211,7 @@ function frame(now: number): void {
         renderer.effects.hearts(a.x, a.y, 2);
       }
     }
-    renderer.draw(state, animTime, paused ? 0 : realDt, view);
+    renderer.draw(state, animTime, dt, view);
     requestAnimationFrame(frame);
   } catch (err) {
     // Detener el bucle: si un frame falla, repetirlo solo empeoraría la situación.
@@ -264,17 +262,20 @@ function resume(): void {
   canvas.focus();
 }
 
-/** Toma una foto enmarcada del fotograma actual y la descarga como PNG. */
+/** Genera la foto enmarcada y la muestra en vista previa antes de descargar. */
 function takePhoto(): void {
   if (!state || !inGame) return;
   const dataUrl = renderPhoto(canvas, state, { highContrast: options.highContrast });
   const stamp = new Date().toISOString().slice(0, 10);
-  downloadDataUrl(dataUrl, `pan-${stamp}-${state.score}pts.png`);
-  hud.message('¡Foto guardada! Búscala en tus descargas.');
-  hud.flush();
+  showPreview({
+    title: 'Tu foto de Pan',
+    hint: 'Así quedó la foto. Si te gusta, descárgala; si no, vuelve e intenta otra toma.',
+    dataUrl,
+    filename: `pan-${stamp}-${state.score}pts.png`,
+  });
 }
 
-/** Descarga el certificado de cuidador responsable como PNG. */
+/** Genera el certificado y lo muestra en vista previa antes de descargar. */
 function downloadDiploma(): void {
   if (!state) return;
   const dataUrl = renderDiploma(state, {
@@ -283,7 +284,12 @@ function downloadDiploma(): void {
   });
   if (!dataUrl) return;
   const stamp = new Date().toISOString().slice(0, 10);
-  downloadDataUrl(dataUrl, `diploma-pan-${stamp}.png`);
+  showPreview({
+    title: 'Tu diploma',
+    hint: 'Este es tu Certificado de Cuidador Responsable. Revísalo antes de descargarlo.',
+    dataUrl,
+    filename: `diploma-pan-${stamp}.png`,
+  });
 }
 
 function endSession(): void {
@@ -293,18 +299,16 @@ function endSession(): void {
   keyboard.enabled = false;
   audio.stopMusic();
   if (pauseDialog.open) pauseDialog.close();
-  byId('sum-points').textContent = String(Math.max(0, state.score - session.startScore));
-  byId('sum-total').textContent = String(state.score);
-  byId('sum-licks').textContent = String(totalLicks(state) - session.startLicks);
-  const fresh = state.milestones.filter((m) => !session.startMilestones.includes(m));
+  const summary = buildSessionSummary(state, session);
+  byId('sum-points').textContent = String(summary.pointsThisSession);
+  byId('sum-total').textContent = String(summary.totalScore);
+  byId('sum-licks').textContent = String(summary.licksThisSession);
   byId('sum-milestones').replaceChildren(
-    ...(fresh.length > 0
-      ? fresh.map((m) => el('li', { text: milestoneTitle(m) }))
+    ...(summary.newMilestones.length > 0
+      ? summary.newMilestones.map((m) => el('li', { text: milestoneTitle(m) }))
       : [el('li', { text: 'Esta vez no hubo hitos nuevos. ¡Pan te quiere igual!' })]),
   );
-  const [tipRoll] = nextRandom(session.seed ^ Math.floor(state.elapsed * 1000));
-  const tip = CARE_TIPS[Math.floor(tipRoll * CARE_TIPS.length)] ?? CARE_TIPS[0] ?? '';
-  byId('sum-tip').textContent = tip;
+  byId('sum-tip').textContent = pickCareTip(session.seed, state.elapsed);
   showScreen('screen-summary');
 }
 
@@ -413,6 +417,13 @@ function init(): void {
   byId('btn-end').addEventListener('click', endSession);
   byId('btn-photo').addEventListener('click', takePhoto);
   byId('btn-diploma').addEventListener('click', downloadDiploma);
+  byId('btn-preview-download').addEventListener('click', () => {
+    takePendingDownload();
+    byId<HTMLDialogElement>('dialog-preview').close();
+  });
+  byId('btn-preview-cancel').addEventListener('click', () =>
+    byId<HTMLDialogElement>('dialog-preview').close(),
+  );
   byId('btn-album').addEventListener('click', () => {
     if (!state) return;
     hud.renderAlbum(state);

@@ -1,24 +1,17 @@
 name: CI
+
+# Solo en pull requests: al publicar en `main`, `pages.yml` ya corre la misma
+# suite antes de desplegar, así que no la ejecutamos dos veces en el mismo push.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm run test:coverage
-      - run: npm run build
-      - run: npm audit --audit-level=high
-      - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npm run test:e2e
+  quality:
+    uses: ./.github/workflows/quality.yml
+    # CI completo en los tres motores para cada PR.
+    with:
+      browsers: 'chromium firefox webkit'
