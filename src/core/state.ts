@@ -16,6 +16,7 @@ import { HUMANS } from './content';
 import { specialistFor, type HumanSpecialty } from '../config/entities';
 import {
   applyInteraction,
+  bark as barkDog,
   createDogs,
   DOG_INFO,
   dogsInScene,
@@ -76,7 +77,7 @@ export function createInitialState(seed = 12345): GameState {
     dogs: createDogs(),
     dayPhase: 0.1,
     elapsed: 0,
-    zeroTimers: { hunger: 0, thirst: 0, walk: 0, exercise: 0, rest: 0 },
+    zeroTimers: { hunger: 0, thirst: 0, walk: 0, exercise: 0, rest: 0, bladder: 0, bowels: 0 },
     exemplaryTimer: 0,
     stats: {
       feeds: perHuman(),
@@ -299,6 +300,17 @@ export function step(state: GameState, dt: number, input: StepInput): Result {
     next = withPoints(next, events, ex.delta, '¡Cuidado ejemplar durante un minuto!');
   }
 
+  // Aviso/alerta de necesidades fisiológicas: al cruzar el umbral, se avisa una vez.
+  const crossedBladder = state.needs.bladder >= THRESHOLDS.bladderWarnBelow && next.needs.bladder < THRESHOLDS.bladderWarnBelow;
+  const crossedBowels = state.needs.bowels >= THRESHOLDS.bowelsWarnBelow && next.needs.bowels < THRESHOLDS.bowelsWarnBelow;
+  if (crossedBladder || crossedBowels) {
+    events.push({
+      type: 'tip',
+      text: 'Pan necesita hacer sus necesidades. Sácala a pasear o usa «Hacer pipí/popó».',
+    });
+    events.push({ type: 'sound', name: 'soft-no' });
+  }
+
   return finalize(next, events);
 }
 
@@ -340,6 +352,26 @@ export function act(state: GameState, action: Action): Result {
     const line = info.lines[s.stats.careActions[human] % info.lines.length] ?? '';
     events.push({ type: 'info', text: `Ahora cuida ${info.name} (${info.role}). «${line}»` });
     return { state: { ...s, activeHuman: human }, events };
+  }
+
+  if (action.type === 'bark') {
+    // Ladrido por click: solo perritos presentes en el escenario y siempre controlado.
+    const dog = dogsInScene(s.dogs, s.scene).find((d) => d.id === action.dog);
+    if (!dog) return { state: s, events };
+    const r = barkDog(dog);
+    if (!r.ok) {
+      events.push({ type: 'tip', text: r.tip }, { type: 'sound', name: 'soft-no' });
+      return { state: s, events };
+    }
+    const name = DOG_INFO[dog.id].name;
+    events.push(
+      { type: 'info', text: `¡${name} ladra contento al verte! 🐶` },
+      { type: 'sound', name: 'bark' },
+    );
+    return {
+      state: { ...s, dogs: s.dogs.map((d) => (d.id === dog.id ? r.dog : d)) },
+      events,
+    };
   }
 
   if (s.pan.activity === 'sleeping') {
@@ -538,6 +570,33 @@ export function act(state: GameState, action: Action): Result {
       s = { ...s, scene, pan: { ...s.pan, x: WORLD.homeSpot.x, y: WORLD.homeSpot.y } };
       const name = SCENES[scene].label;
       events.push({ type: 'info', text: `Llegaron a ${name.toLowerCase()}.` });
+      break;
+    }
+    case 'relieve': {
+      // Pan hace pipí y popó. Es cuidado responsable: aliviar a tiempo suma puntos.
+      const n = s.needs;
+      const warning = THRESHOLDS.bladderWarnBelow + 30;
+      if (n.bladder > warning && n.bowels > warning) {
+        events.push({
+          type: 'info',
+          text: 'Pan no necesita hacer sus necesidades ahora. Igual conviene sacarla a pasear seguido.',
+        });
+        break;
+      }
+      const timely =
+        n.bladder < THRESHOLDS.bladderWarnBelow || n.bowels < THRESHOLDS.bowelsWarnBelow;
+      s = { ...s, needs: applyDelta(s.needs, EFFECTS.relieve) };
+      if (timely) {
+        s = withPoints(s, events, POINTS.relieve, 'Pan hizo sus necesidades a tiempo');
+        s = care(s, events, 'comfort', human);
+        events.push({
+          type: 'info',
+          text: 'Pan hizo pipí y popó. Sacarla a tiempo evita accidentes y la mantiene sana.',
+        });
+      } else {
+        events.push({ type: 'info', text: 'Pan hizo sus necesidades. ¡Bien cuidado!' });
+      }
+      events.push({ type: 'sound', name: 'action' });
       break;
     }
   }

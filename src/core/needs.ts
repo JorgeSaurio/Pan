@@ -37,6 +37,8 @@ export function decayNeeds(needs: Needs, dt: number, night: boolean, activity: A
     walk: -DECAY_PER_SECOND.walk * bodyFactor * dt,
     exercise: -DECAY_PER_SECOND.exercise * bodyFactor * dt,
     rest: -restRate * dt,
+    bladder: -DECAY_PER_SECOND.bladder * bodyFactor * dt,
+    bowels: -DECAY_PER_SECOND.bowels * bodyFactor * dt,
   });
 }
 
@@ -54,12 +56,21 @@ export function updateHappiness(needs: Needs, dt: number): Needs {
 /** Estado de ánimo visible de Pan, derivado de sus necesidades. */
 export function computeMood(needs: Needs, activity: Activity, night: boolean): Mood {
   if (activity === 'sleeping') return 'durmiendo';
-  const lowest = Math.min(needs.hunger, needs.thirst, needs.walk, needs.exercise, needs.rest);
+  const lowest = Math.min(
+    needs.hunger,
+    needs.thirst,
+    needs.walk,
+    needs.exercise,
+    needs.rest,
+    needs.bladder,
+    needs.bowels,
+  );
   if (lowest < 15 || needs.happiness < 30) return 'triste';
   if (needs.rest < 25 || (night && needs.rest < 45)) return 'con sueño';
   if (needs.rest < 40) return 'cansada';
   if (needs.hunger < 35) return 'hambrienta';
   if (needs.thirst < 35) return 'sedienta';
+  if (needs.bladder < 25 || needs.bowels < 25) return 'incómoda';
   if (needs.exercise < 35 || needs.walk < 35) return 'aburrida';
   return needs.happiness >= 60 ? 'feliz' : 'tranquila';
 }

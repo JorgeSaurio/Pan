@@ -9,6 +9,7 @@ import {
 } from '../config/balance';
 import { HUMANS } from '../config/entities';
 import type { GameState, HumanId, Needs } from './types';
+import { MAIN_NEED_KEYS } from './types';
 
 /** Suma puntos sin permitir que el puntaje baje de 0. */
 export function addScore(score: number, delta: number): number {
@@ -83,13 +84,13 @@ export function zeroPenalty(
   return { timers: next, delta };
 }
 
-/** Bono de cuidado ejemplar: todas las barras sobre el umbral durante un minuto. */
+/** Bono de cuidado ejemplar: las barras básicas sobre el umbral durante un minuto. */
 export function exemplaryProgress(
   timer: number,
   needs: Needs,
   dt: number,
 ): { timer: number; delta: number } {
-  const allGood = Object.values(needs).every((v) => v > THRESHOLDS.exemplaryAbove);
+  const allGood = MAIN_NEED_KEYS.every((k) => needs[k] > THRESHOLDS.exemplaryAbove);
   if (!allGood) return { timer: 0, delta: 0 };
   const next = timer + dt;
   if (next >= EXEMPLARY_SECONDS) return { timer: 0, delta: POINTS.exemplary };

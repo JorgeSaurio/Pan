@@ -10,7 +10,16 @@ import {
 } from '../../src/core/needs';
 import type { Needs } from '../../src/core/types';
 
-const base: Needs = { hunger: 50, thirst: 50, walk: 50, exercise: 50, rest: 50, happiness: 50 };
+const base: Needs = {
+  hunger: 50,
+  thirst: 50,
+  walk: 50,
+  exercise: 50,
+  rest: 50,
+  happiness: 50,
+  bladder: 80,
+  bowels: 80,
+};
 
 describe('needs', () => {
   it('limita los valores entre 0 y 100', () => {
@@ -53,8 +62,17 @@ describe('needs', () => {
     expect(updateHappiness({ ...base, happiness: 90 }, 1).happiness).toBeLessThan(90);
   });
 
+  it('las necesidades fisiológicas bajan con el tiempo y afectan el ánimo', () => {
+    const after = decayNeeds(base, 10, false, 'idle');
+    expect(after.bladder).toBeLessThan(base.bladder);
+    expect(after.bowels).toBeLessThan(base.bowels);
+    // Con pipí/popó bajos, Pan se ve incómoda.
+    expect(computeMood({ ...base, bladder: 20 }, 'idle', false)).toBe('incómoda');
+    expect(computeMood({ ...base, bowels: 20 }, 'idle', false)).toBe('incómoda');
+  });
+
   it('calcula el estado de ánimo visible', () => {
-    const good = { hunger: 80, thirst: 80, walk: 80, exercise: 80, rest: 80, happiness: 80 };
+    const good = { hunger: 80, thirst: 80, walk: 80, exercise: 80, rest: 80, happiness: 80, bladder: 80, bowels: 80 };
     expect(computeMood(good, 'sleeping', false)).toBe('durmiendo');
     expect(computeMood(good, 'idle', false)).toBe('feliz');
     expect(computeMood({ ...good, happiness: 50 }, 'idle', false)).toBe('tranquila');

@@ -11,6 +11,7 @@ const ACTION_KEYS: Record<string, Action> = {
   '6': { type: 'social', dog: 'nearest', kind: 'greet' },
   '7': { type: 'travel' },
   '8': { type: 'snack' },
+  '9': { type: 'relieve' },
   h: { type: 'switchHuman' },
 };
 

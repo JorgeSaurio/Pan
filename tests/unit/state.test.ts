@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTIVITY_SECONDS, DAY_LENGTH_SECONDS, POINTS, SNACK } from '../../src/config/balance';
+import { ACTIVITY_SECONDS, DAY_LENGTH_SECONDS, POINTS, SNACK, THRESHOLDS } from '../../src/config/balance';
 import { milestoneTitle } from '../../src/core/album';
 import { act, createInitialState, step } from '../../src/core/state';
 import type { Action, DogId, GameState, Needs } from '../../src/core/types';
@@ -266,6 +266,57 @@ describe('state: premios (snack)', () => {
     s = run(s, DAY_LENGTH_SECONDS + 1, 0.5);
     expect(s.snackDay).toBeGreaterThanOrEqual(1);
     expect(s.snackFoodToday).toBeLessThan(fullDay);
+  });
+});
+
+describe('state: ladrido por click (controlado)', () => {
+  it('hacer click en un perrito presente lo hace ladrar', () => {
+    const s: GameState = { ...createInitialState(), scene: 'park' };
+    const r = doAct(s, { type: 'bark', dog: 'toby' });
+    expect(r.events.some((e) => e.type === 'sound' && e.name === 'bark')).toBe(true);
+    expect(r.state.dogs.find((d) => d.id === 'toby')?.barksInRow).toBe(1);
+    // No altera la actividad de Pan: ladrar es del perrito, no de Pan.
+    expect(r.state.pan.activity).toBe('idle');
+  });
+
+  it('no se puede obligar a ladrar: spam da consejo y no suma racha', () => {
+    const s: GameState = { ...createInitialState(), scene: 'park' };
+    const first = doAct(s, { type: 'bark', dog: 'toby' }).state;
+    const again = doAct(first, { type: 'bark', dog: 'toby' });
+    expect(again.events.some((e) => e.type === 'tip')).toBe(true);
+    expect(again.state.dogs.find((d) => d.id === 'toby')?.barksInRow).toBe(1);
+  });
+
+  it('un perrito que no está en el escenario no ladra', () => {
+    const s: GameState = { ...createInitialState(), scene: 'park' };
+    const before = s.dogs.find((d) => d.id === 'coral')?.barksInRow;
+    const r = doAct(s, { type: 'bark', dog: 'coral' });
+    expect(r.state.dogs.find((d) => d.id === 'coral')?.barksInRow).toBe(before);
+    expect(r.events).toHaveLength(0);
+  });
+});
+
+describe('state: necesidades fisiológicas (pipí/popó)', () => {
+  it('aliviar a tiempo suma puntos y rellena las necesidades', () => {
+    const s = withNeeds({ bladder: 10, bowels: 10 });
+    const r = doAct(s, { type: 'relieve' });
+    expect(r.state.needs.bladder).toBeGreaterThan(90);
+    expect(r.state.needs.bowels).toBeGreaterThan(90);
+    expect(r.state.score).toBe(POINTS.relieve);
+    expect(r.events.some((e) => e.type === 'info')).toBe(true);
+  });
+
+  it('aliviar sin necesidad no suma puntos', () => {
+    const s = withNeeds({ bladder: 90, bowels: 90 });
+    const r = doAct(s, { type: 'relieve' });
+    expect(r.state.score).toBe(0);
+    expect(r.events.some((e) => e.type === 'info')).toBe(true);
+  });
+
+  it('al cruzar el umbral bajo aparece un aviso', () => {
+    // Un paso de tiempo que baja la barriga por debajo del umbral dispara el aviso.
+    const low = step(withNeeds({ bladder: THRESHOLDS.bladderWarnBelow + 0.05 }), 1, still);
+    expect(low.events.some((e) => e.type === 'tip')).toBe(true);
   });
 });
 

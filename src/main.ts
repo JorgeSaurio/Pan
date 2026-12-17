@@ -1,7 +1,9 @@
 import './styles.css';
 import { GameController } from './app/controller';
+import { hitTest } from './app/hit-test';
 import { pickCareTip, totalLicks } from './app/presenter';
 import { AudioEngine } from './audio/audio';
+import { WORLD } from './config/balance';
 import { milestoneTitle } from './core/album';
 import { HUMANS } from './core/content';
 import { newSeed } from './core/rng';
@@ -79,6 +81,23 @@ function applyOptions(): void {
 }
 
 /* ---------- Acciones y comandos ---------- */
+
+/** Click/toque en el canvas: traduce a coordenadas lógicas y despacha la acción. */
+function onCanvasClick(e: MouseEvent): void {
+  const state = controller.currentState;
+  if (!state || !controller.isInGame || controller.isPaused) return;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+  const x = ((e.clientX - rect.left) / rect.width) * WORLD.width;
+  const y = ((e.clientY - rect.top) / rect.height) * WORLD.height;
+  const target = hitTest(state, x, y);
+  if (!target) return;
+  if (target.kind === 'dog') controller.dispatch({ type: 'bark', dog: target.dog });
+  else if (target.object === 'bowl') controller.dispatch({ type: 'feed' });
+  else if (target.object === 'water') controller.dispatch({ type: 'water' });
+  else controller.dispatch({ type: 'sleep' });
+  canvas.focus();
+}
 
 function onCommand(c: Command): void {
   if (c.kind === 'pause') pause();
@@ -328,6 +347,9 @@ function init(): void {
   });
   window.addEventListener('resize', () => renderer.resize());
   window.addEventListener('pagehide', () => controller.persist());
+
+  // Interacción con el mouse sobre el escenario (click/tap en perrito u objeto).
+  canvas.addEventListener('click', onCanvasClick);
 
   showScreen('screen-start');
 

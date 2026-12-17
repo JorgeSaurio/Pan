@@ -1,4 +1,4 @@
-import { DOGS, WORLD } from '../config/balance';
+import { BARK, DOGS, WORLD } from '../config/balance';
 import { DOG_ENTITIES, dogWillingness } from '../config/entities';
 import { DOG_IDS, type DogId, type SocialKind } from '../config/ids';
 import { nextRandom } from './rng';
@@ -21,8 +21,47 @@ export function createDogs(): DogState[] {
       cooldown: 0,
       trust: 0,
       socialReady: 0,
+      barksInRow: 0,
+      barkCooldown: 0,
+      barkIdle: 0,
     };
   });
+}
+
+export type BarkResult =
+  | { ok: true; dog: DogState }
+  | { ok: false; reason: 'resting' | 'gap' | 'tired'; tip: string };
+
+/**
+ * ¿Puede el perrito ladrar ahora? Ladridos controlados: no se le puede forzar.
+ * Respeta la racha (máx `maxInRow`), la pausa entre ladridos y el descanso.
+ */
+export function bark(dog: DogState): BarkResult {
+  const name = DOG_INFO[dog.id].name;
+  if (dog.barkCooldown > 0) {
+    if (dog.barkCooldown > BARK.gapSeconds) {
+      return {
+        ok: false,
+        reason: 'resting',
+        tip: `${name} ya ladró bastante y necesita un descanso. Los perros también se cansan.`,
+      };
+    }
+    return { ok: false, reason: 'gap', tip: `${name} acaba de ladrar. Dale un segundo antes de insistir.` };
+  }
+  if (dog.energy < BARK.minEnergy) {
+    return { ok: false, reason: 'tired', tip: `${name} está cansado y prefiere descansar en silencio.` };
+  }
+  const barksInRow = dog.barksInRow + 1;
+  const rested = barksInRow >= BARK.maxInRow;
+  return {
+    ok: true,
+    dog: {
+      ...dog,
+      barksInRow,
+      barkIdle: 0,
+      barkCooldown: rested ? BARK.restSeconds : BARK.gapSeconds,
+    },
+  };
 }
 
 /** Ids de los perros que habitan un escenario. */
@@ -116,6 +155,10 @@ export function updateDogs(
       energy: Math.min(DOGS.energyMax, dog.energy + DOGS.energyRecoveryPerSecond * dt),
       cooldown: Math.max(0, dog.cooldown - dt),
       socialReady: Math.max(0, dog.socialReady - dt),
+      barkCooldown: Math.max(0, dog.barkCooldown - dt),
+      barkIdle: Math.min(BARK.chainIdleSeconds + 1, dog.barkIdle + dt),
+      // Si pasó suficiente tiempo sin ladrar, la racha se reinicia (se calma).
+      barksInRow: dog.barkIdle + dt >= BARK.chainIdleSeconds ? 0 : dog.barksInRow,
     };
   });
   return { dogs: next, seed: s };

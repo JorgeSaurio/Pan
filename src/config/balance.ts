@@ -14,6 +14,9 @@ export const INITIAL_NEEDS = {
   exercise: 50,
   rest: 70,
   happiness: 60,
+  // Necesidades fisiológicas: altas = está cómoda (sin ganas); bajan con el tiempo.
+  bladder: 80,
+  bowels: 80,
 } as const;
 
 /** Cuánto baja cada necesidad por segundo. */
@@ -23,6 +26,8 @@ export const DECAY_PER_SECOND = {
   walk: 0.25,
   exercise: 0.3,
   rest: 0.12,
+  bladder: 0.45,
+  bowels: 0.32,
 } as const;
 
 /** De noche Pan se cansa más rápido. */
@@ -68,6 +73,8 @@ export const EFFECTS = {
   lick: { happiness: 5 },
   /** Premio pequeño: un poco de comida y cariño, mucho menos que una comida. */
   snack: { hunger: 4, happiness: 6 },
+  /** Alivio: Pan hace pipí y popó; ambas necesidades vuelven a tope. */
+  relieve: { bladder: 100, bowels: 100, happiness: 3 },
 } as const;
 
 /** Umbrales que condicionan los puntos. */
@@ -83,6 +90,9 @@ export const THRESHOLDS = {
   sleepyBelow: 85,
   exhaustedBelow: 15,
   exemplaryAbove: 60,
+  /** Necesidades fisiológicas: se avisa/alerta por debajo de estos valores. */
+  bladderWarnBelow: 30,
+  bowelsWarnBelow: 30,
 } as const;
 
 /** Puntos por acción (positivos y negativos). */
@@ -101,6 +111,8 @@ export const POINTS = {
   earlyWakePenalty: -3,
   /** Puntos extra de un premio (snack). */
   snack: 15,
+  /** Alivio (pipí/popó) a tiempo: cuidado responsable. */
+  relieve: 8,
 } as const;
 
 /**
@@ -159,6 +171,24 @@ export const WORLD = {
   dogMinX: 60,
   dogMaxX: 900,
   homeSpot: { x: 480, y: 420 },
+} as const;
+
+/**
+ * Ladridos controlados (click sobre un perrito). No se puede forzar: el perrito
+ * ladra como máximo `maxInRow` veces seguidas, con un pequeño intervalo entre
+ * ladridos y un descanso obligatorio al completar la racha.
+ */
+export const BARK = {
+  /** Máximo de ladridos seguidos antes de necesitar un descanso. */
+  maxInRow: 4,
+  /** Pequeña pausa entre ladridos (evita el spam y suena natural). */
+  gapSeconds: 3,
+  /** Descanso obligatorio tras completar la racha (no se le puede obligar). */
+  restSeconds: 10,
+  /** Si deja de ladrar este tiempo, la racha se reinicia. */
+  chainIdleSeconds: 6,
+  /** Energía mínima para ladrar: un perro agotado no ladra. */
+  minEnergy: 20,
 } as const;
 
 /** Otros perritos: ajustes compartidos. Las reglas por perrito viven en config/entities. */

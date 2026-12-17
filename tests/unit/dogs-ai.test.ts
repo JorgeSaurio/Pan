@@ -1,15 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyInteraction,
+  bark,
   createDogs,
   dogsInScene,
   nearestDog,
   updateDogs,
   willingness,
 } from '../../src/core/dogs-ai';
+import { BARK } from '../../src/config/balance';
 import type { DogId, DogState, Needs } from '../../src/core/types';
 
-const needs: Needs = { hunger: 50, thirst: 50, walk: 50, exercise: 50, rest: 50, happiness: 50 };
+const needs: Needs = {
+  hunger: 50,
+  thirst: 50,
+  walk: 50,
+  exercise: 50,
+  rest: 50,
+  happiness: 50,
+  bladder: 80,
+  bowels: 80,
+};
 const dog = (id: DogId, over: Partial<DogState> = {}): DogState => {
   const d = createDogs().find((x) => x.id === id);
   if (!d) throw new Error('perro inexistente');
@@ -97,5 +108,45 @@ describe('dogs-ai', () => {
     expect(willingness(dog('copito'), 'run', needs).ok).toBe(true);
     // Canela es sociable.
     expect(willingness(dog('canela'), 'play', needs).ok).toBe(true);
+  });
+
+  it('el ladrido es controlado: máximo 4 seguidos y luego descanso', () => {
+    let d = dog('toby');
+    for (let i = 0; i < BARK.maxInRow; i++) {
+      const r = bark(d);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.dog.barkCooldown).toBeGreaterThan(0);
+      d = r.dog;
+      // Simula la pausa entre ladridos (pasa el cooldown corto).
+      d = { ...d, barkCooldown: 0, barkIdle: 0 };
+    }
+    // Tras 4 seguidos, el próximo debe esperar un descanso.
+    d = { ...d, barkCooldown: BARK.restSeconds };
+    const rested = bark(d);
+    expect(rested.ok).toBe(false);
+    if (!rested.ok) expect(rested.reason).toBe('resting');
+  });
+
+  it('no se le puede forzar a ladrar: respeta la pausa entre ladridos', () => {
+    const first = bark(dog('toby'));
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    const spam = bark(first.dog);
+    expect(spam.ok).toBe(false);
+    if (!spam.ok) expect(spam.reason).toBe('gap');
+  });
+
+  it('un perrito agotado no ladra', () => {
+    const r = bark(dog('toby', { energy: 5 }));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.reason).toBe('tired');
+  });
+
+  it('la racha se reinicia tras un tiempo sin ladrar', () => {
+    let d: DogState = { ...dog('toby'), barksInRow: 3, barkCooldown: 0, barkIdle: 0 };
+    const moved = updateDogs([d], BARK.chainIdleSeconds + 0.5, 1, 100);
+    d = moved.dogs[0] as DogState;
+    expect(d.barksInRow).toBe(0);
   });
 });

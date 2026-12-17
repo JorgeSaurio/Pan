@@ -158,6 +158,60 @@ test.describe('Pan y su manada', () => {
     await expect(page.locator('#dogs-panel')).toBeHidden();
   });
 
+  test('click en el plato de la casa dispara comer', async ({ page }) => {
+    await newGame(page);
+    // El umbral de hambre inicial (55) permite comer y sumar puntos.
+    const box = await page.locator('#game-canvas').boundingBox();
+    if (!box) throw new Error('sin canvas');
+    // Plato: HOUSE_SPOTS.bowl (250, 440) en coordenadas lógicas 960×540.
+    await page.mouse.click(box.x + (250 / 960) * box.width, box.y + (440 / 540) * box.height);
+    await expect.poll(() => score(page)).toBeGreaterThanOrEqual(10);
+  });
+
+  test('click en un perrito del parque lo hace ladrar (controlado)', async ({ page }) => {
+    await newGame(page);
+    await page.keyboard.press('7'); // al parque
+    await expect(page.locator('#dogs-panel')).toBeVisible();
+    // Espera un instante para que Toby se dibuje en su posición.
+    await page.waitForTimeout(300);
+    const box = await page.locator('#game-canvas').boundingBox();
+    if (!box) throw new Error('sin canvas');
+    // Toby arranca en (200, 430); el cuerpo visible está algo más arriba.
+    await page.mouse.click(box.x + (200 / 960) * box.width, box.y + ((430 - 44) / 540) * box.height);
+    await expect(page.locator('#log')).toContainText(/ladra|descanso|segundo/i);
+  });
+
+  test('los avisos aparecen como toast a la izquierda y se archivan en el log', async ({ page }) => {
+    await newGame(page);
+    await page.keyboard.press('1');
+    // Toast visible a la izquierda…
+    const toast = page.locator('#toasts .toast', { hasText: 'Comida a su hora' });
+    await expect(toast).toBeVisible();
+    // …y el mismo mensaje queda archivado en el log inferior.
+    await expect(page.locator('#log')).toContainText('Comida a su hora');
+  });
+
+  test('la barra de necesidades y los botones tienen el ancho del canvas', async ({ page }) => {
+    await newGame(page);
+    await page.waitForTimeout(200);
+    const width = async (sel: string) =>
+      (await page.locator(sel).boundingBox())?.width ?? 0;
+    const canvas = await width('#game-canvas');
+    const needsBar = await width('.needs-bar');
+    const actions = await width('.actions');
+    expect(Math.abs(canvas - needsBar)).toBeLessThanOrEqual(1);
+    expect(Math.abs(canvas - actions)).toBeLessThanOrEqual(1);
+  });
+
+  test('las necesidades incluyen pipí y popó, y se pueden aliviar', async ({ page }) => {
+    await newGame(page);
+    await expect(page.locator('#needs')).toContainText('Pipí');
+    await expect(page.locator('#needs')).toContainText('Popó');
+    // Acción por botón accesible (mismo camino que la tecla 9).
+    await page.getByRole('button', { name: /Pipí\/Popó/ }).click();
+    await expect(page.locator('#toasts .toast').first()).toBeVisible();
+  });
+
   test('descargar diploma desde el resumen (con vista previa)', async ({ page }) => {
     await newGame(page);
     await page.keyboard.press('1');

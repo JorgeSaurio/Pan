@@ -111,6 +111,22 @@ describe('persistence', () => {
     }
   });
 
+  it('migra un guardado antiguo sin necesidades fisiológicas', async () => {
+    const old = JSON.parse(JSON.stringify(createInitialState()));
+    delete old.needs.bladder;
+    delete old.needs.bowels;
+    delete old.zeroTimers.bladder;
+    delete old.zeroTimers.bowels;
+    const data = JSON.stringify(old);
+    const r = await deserialize(JSON.stringify({ version: 1, checksum: sha256Hex(data), data }));
+    expect(r.status).toBe('ok');
+    if (r.status === 'ok') {
+      expect(r.state.needs.bladder).toBe(80);
+      expect(r.state.needs.bowels).toBe(80);
+      expect(r.state.zeroTimers.bladder).toBe(0);
+    }
+  });
+
   it('guarda y carga un estado válido', async () => {
     const store = new MemoryStore();
     const state = { ...createInitialState(), score: 42 };
