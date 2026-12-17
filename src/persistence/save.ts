@@ -64,6 +64,9 @@ export const gameStateSchema = z.object({
     exercise: need,
     rest: need,
     happiness: need,
+    // Necesidades fisiológicas (agregadas después): default para guardados previos.
+    bladder: need.default(80),
+    bowels: need.default(80),
   }),
   score: count,
   scene: z.enum(['house', 'park', 'beach', 'paradise']),
@@ -98,6 +101,8 @@ export const gameStateSchema = z.object({
     walk: nonNeg,
     exercise: nonNeg,
     rest: nonNeg,
+    bladder: nonNeg.default(0),
+    bowels: nonNeg.default(0),
   }),
   exemplaryTimer: nonNeg,
   stats: z.object({
@@ -156,6 +161,25 @@ export function migrate(inner: unknown): unknown {
       ...next,
       pan: { ...pan, activity: 'idle', activityLeft: 0, activityTotal: 0, partner: null },
     };
+  }
+
+  // Necesidades fisiológicas (pipí/popó): guardados previos no las tienen.
+  const needs = next['needs'];
+  if (typeof needs === 'object' && needs !== null) {
+    const n = needs as Record<string, unknown>;
+    if (!('bladder' in n) || !('bowels' in n)) {
+      next = { ...next, needs: { ...n, bladder: n['bladder'] ?? 80, bowels: n['bowels'] ?? 80 } };
+    }
+  }
+  const zeroTimers = next['zeroTimers'];
+  if (typeof zeroTimers === 'object' && zeroTimers !== null) {
+    const z = zeroTimers as Record<string, unknown>;
+    if (!('bladder' in z) || !('bowels' in z)) {
+      next = {
+        ...next,
+        zeroTimers: { ...z, bladder: z['bladder'] ?? 0, bowels: z['bowels'] ?? 0 },
+      };
+    }
   }
 
   const dogs = next['dogs'];

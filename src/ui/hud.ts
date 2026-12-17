@@ -25,6 +25,8 @@ const NEED_UI: Record<NeedKey, { icon: string; label: string }> = {
   exercise: { icon: '🏃', label: 'Ejercicio' },
   rest: { icon: '😴', label: 'Descanso' },
   happiness: { icon: '❤️', label: 'Felicidad' },
+  bladder: { icon: '🚽', label: 'Pipí' },
+  bowels: { icon: '💩', label: 'Popó' },
 };
 
 const SOCIAL_LABEL: Record<SocialKind, string> = { greet: 'Saludar', play: 'Jugar', run: 'Correr' };
@@ -77,6 +79,7 @@ export class Hud {
           type === 'play' ||
           type === 'sleep' ||
           type === 'snack' ||
+          type === 'relieve' ||
           type === 'travel'
         ) {
           onAction({ type });

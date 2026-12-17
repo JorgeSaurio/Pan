@@ -11,7 +11,16 @@ import {
 import { BARK } from '../../src/config/balance';
 import type { DogId, DogState, Needs } from '../../src/core/types';
 
-const needs: Needs = { hunger: 50, thirst: 50, walk: 50, exercise: 50, rest: 50, happiness: 50 };
+const needs: Needs = {
+  hunger: 50,
+  thirst: 50,
+  walk: 50,
+  exercise: 50,
+  rest: 50,
+  happiness: 50,
+  bladder: 80,
+  bowels: 80,
+};
 const dog = (id: DogId, over: Partial<DogState> = {}): DogState => {
   const d = createDogs().find((x) => x.id === id);
   if (!d) throw new Error('perro inexistente');

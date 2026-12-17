@@ -22,9 +22,11 @@ const n = (over: Partial<Needs> = {}): Needs => ({
   exercise: 50,
   rest: 50,
   happiness: 50,
+  bladder: 80,
+  bowels: 80,
   ...over,
 });
-const timers = { hunger: 0, thirst: 0, walk: 0, exercise: 0, rest: 0 };
+const timers = { hunger: 0, thirst: 0, walk: 0, exercise: 0, rest: 0, bladder: 0, bowels: 0 };
 
 describe('scoring', () => {
   it('el puntaje nunca baja de 0', () => {
