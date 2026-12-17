@@ -1,8 +1,9 @@
 import { CATEGORY_LABEL, milestonesByCategory } from '../core/album';
 import { HUMANS } from '../core/content';
-import { DOGS } from '../config/balance';
+import { DOGS, SCENES } from '../config/balance';
 import { DOG_INFO } from '../core/dogs-ai';
 import { computeMood, isNight } from '../core/needs';
+import { nextScene } from '../core/scene-access';
 import {
   DOG_IDS,
   HUMAN_IDS,
@@ -43,6 +44,7 @@ export class Hud {
   private readonly mood = byId('pan-mood');
   private readonly time = byId('time-of-day');
   private readonly dogsPanel = byId('dogs-panel');
+  private readonly dogsTitle = byId('dogs-title');
   private readonly travelLabel = byId('travel-label');
   private readonly log = byId('log');
   private readonly announcer = byId('announcer');
@@ -177,9 +179,16 @@ export class Hud {
       btn.setAttribute('aria-pressed', String(state.activeHuman === id));
       setText(bond, `Vínculo ${Math.round(state.bonds[id])}`);
     }
-    this.dogsPanel.hidden = state.scene !== 'park';
-    if (!this.dogsPanel.hidden) this.updateDogs(state);
-    setText(this.travelLabel, state.scene === 'park' ? 'Volver a casa' : 'Ir al parque');
+    this.dogsPanel.hidden = state.scene === 'house';
+    if (!this.dogsPanel.hidden) {
+      setText(this.dogsTitle, `La manada · ${SCENES[state.scene].label}`);
+      this.updateDogs(state);
+    }
+    const target = nextScene(state.scene, state.score);
+    setText(
+      this.travelLabel,
+      target === state.scene ? 'Sin otros escenarios' : `Ir a ${SCENES[target].label}`,
+    );
   }
 
   /** Estado legible de cada perrito: por qué podría negarse y si da puntos ahora. */

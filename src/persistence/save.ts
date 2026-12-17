@@ -46,7 +46,7 @@ export const gameStateSchema = z.object({
     happiness: need,
   }),
   score: count,
-  scene: z.enum(['house', 'park']),
+  scene: z.enum(['house', 'park', 'beach', 'paradise']),
   activeHuman: humanEnum,
   bonds: perHuman(need),
   pan: z.object({

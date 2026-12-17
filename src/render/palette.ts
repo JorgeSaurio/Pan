@@ -35,6 +35,11 @@ export const SCENE_COLORS = {
   trunk: '#7a5232',
   leaves: '#4f9a4a',
   hill: '#9bd18a',
+  sand: '#f2d9a0',
+  sandWet: '#d9b877',
+  sea: '#2f9dd1',
+  seaDeep: '#1f6f9e',
+  foam: '#eafaff',
 } as const;
 
 export const HUMAN_LOOKS = {

@@ -162,8 +162,7 @@ export const WORLD = {
 } as const;
 
 /** Otros perritos. */
-export const DOGS = {
-  energyMax: 100,
+export const DOGS = {  energyMax: 100,
   energyRecoveryPerSecond: 2,
   cooldownSeconds: 4,
   /** Socializar con un mismo perrito da puntos como máximo una vez en este lapso. */
@@ -175,6 +174,20 @@ export const DOGS = {
   luna: { trustForPlay: 2, trustForRun: 4, trustMax: 10 },
   coco: { minEnergyGreet: 15, minEnergyPlay: 50 },
 } as const;
+
+/**
+ * Escenarios y su desbloqueo por puntaje. La casa y el parque están siempre
+ * disponibles; la playa y el paraíso perruno se abren al alcanzar su umbral.
+ */
+export const SCENES = {
+  house: { label: 'Casa', minScore: 0 },
+  park: { label: 'Parque', minScore: 0 },
+  beach: { label: 'Playa', minScore: 150 },
+  paradise: { label: 'Paraíso perruno', minScore: 250 },
+} as const;
+
+/** Orden de viaje circular entre todos los escenarios (con desbloqueo por puntaje). */
+export const SCENE_ORDER = ['house', 'park', 'beach', 'paradise'] as const;
 
 /** Autoguardado. */
 export const AUTOSAVE_SECONDS = 15;

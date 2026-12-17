@@ -6,6 +6,7 @@ import {
   HOUSE_SPOTS,
   INITIAL_NEEDS,
   POINTS,
+  SCENES,
   THRESHOLDS,
   WORLD,
 } from '../config/balance';
@@ -21,6 +22,7 @@ import {
   willingness,
 } from './dogs-ai';
 import { applyDelta, clampNeed, decayNeeds, isNight, updateHappiness } from './needs';
+import { nextScene } from './scene-access';
 import {
   addScore,
   exemplaryProgress,
@@ -257,7 +259,7 @@ export function step(state: GameState, dt: number, input: StepInput): Result {
 
   const moved = updateDogs(next.dogs, dt, next.rngSeed, next.pan.x);
   next = { ...next, dogs: moved.dogs, rngSeed: moved.seed };
-  if (next.scene === 'park' && pan.activity === 'socializing' && pan.partner) {
+  if (next.scene !== 'house' && pan.activity === 'socializing' && pan.partner) {
     const partner = next.dogs.find((d) => d.id === pan.partner);
     if (partner) {
       pan = {
@@ -308,7 +310,7 @@ function wake(state: GameState, events: GameEvent[]): GameState {
  * en vez de uno «cercano» a la posición de Pan dentro de la casa.
  */
 function pickPartner(s: GameState, kind: SocialKind): DogState | undefined {
-  if (s.scene === 'park') return nearestDog(s.dogs, s.pan.x, s.pan.y);
+  if (s.scene !== 'house') return nearestDog(s.dogs, s.pan.x, s.pan.y);
   const willing = s.dogs.filter((d) => willingness(d, kind, s.needs).ok);
   return willing.find((d) => d.socialReady <= 0) ?? willing[0] ?? s.dogs[0];
 }
@@ -449,7 +451,7 @@ export function act(state: GameState, action: Action): Result {
         events.push({ type: 'tip', text: w.tip }, { type: 'sound', name: 'soft-no' });
         break;
       }
-      s = { ...s, scene: 'park' };
+      s = { ...s, scene: s.scene === 'house' ? 'park' : s.scene };
       const earnsPoints = dog.socialReady <= 0;
       const effect =
         action.kind === 'greet'
@@ -514,12 +516,14 @@ export function act(state: GameState, action: Action): Result {
       break;
     }
     case 'travel': {
-      const scene = s.scene === 'house' ? 'park' : 'house';
+      const scene = nextScene(s.scene, s.score);
+      if (scene === s.scene) {
+        events.push({ type: 'tip', text: 'No hay otro escenario desbloqueado todavía. ¡Sigue cuidando a Pan!' });
+        break;
+      }
       s = { ...s, scene, pan: { ...s.pan, x: WORLD.homeSpot.x, y: WORLD.homeSpot.y } };
-      events.push({
-        type: 'info',
-        text: scene === 'park' ? 'Llegaron al parque.' : 'De vuelta en casa.',
-      });
+      const name = SCENES[scene].label;
+      events.push({ type: 'info', text: `Llegaron a ${name.toLowerCase()}.` });
       break;
     }
   }

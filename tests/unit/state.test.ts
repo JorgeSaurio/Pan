@@ -259,6 +259,42 @@ describe('state: premios (snack)', () => {
   });
 });
 
+describe('state: escenarios desbloqueables', () => {
+  it('con 150 puntos el viaje abre la playa', () => {
+    const s = { ...createInitialState(), score: 150 };
+    const r = doAct(s, { type: 'travel' });
+    expect(r.state.scene).toBe('park');
+    const toBeach = doAct(r.state, { type: 'travel' });
+    expect(toBeach.state.scene).toBe('beach');
+  });
+
+  it('con 250 puntos se llega al paraíso perruno', () => {
+    let s: GameState = { ...createInitialState(), score: 250 };
+    const seen: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      s = doAct(s, { type: 'travel' }).state;
+      seen.push(s.scene);
+    }
+    expect(seen).toContain('beach');
+    expect(seen).toContain('paradise');
+  });
+
+  it('sin 150 puntos no se puede entrar a la playa', () => {
+    let s = { ...createInitialState(), score: 149 };
+    for (let i = 0; i < 6; i++) s = doAct(s, { type: 'travel' }).state;
+    expect(s.scene).not.toBe('beach');
+    expect(s.scene).not.toBe('paradise');
+  });
+
+  it('se puede socializar (jugar con perritos) en la playa', () => {
+    const s: GameState = { ...createInitialState(), score: 150, scene: 'beach' };
+    const r = doAct(s, { type: 'social', dog: 'toby', kind: 'greet' });
+    expect(r.state.scene).toBe('beach');
+    expect(r.state.pan.partner).toBe('toby');
+    expect(r.state.stats.dogsMet.toby).toBe(true);
+  });
+});
+
 describe('regresiones de la auditoría', () => {
   it('la tecla 6 desde casa elige un perrito dispuesto y que dé puntos', () => {
     const s = createInitialState();

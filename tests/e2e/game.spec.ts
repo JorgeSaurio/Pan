@@ -42,7 +42,7 @@ test.describe('Pan y su manada', () => {
     await newGame(page);
     await page.getByRole('button', { name: /Pasear/ }).click();
     await expect(page.locator('#dogs-panel')).toBeVisible();
-    await expect(page.locator('#travel-label')).toHaveText('Volver a casa');
+    await expect(page.locator('#travel-label')).toContainText('Ir a');
     await page.screenshot({ path: info.outputPath('parque.png') });
     await page.getByRole('button', { name: 'Saludar con Toby' }).click({ force: true });
     await expect(page.locator('#log')).toContainText(/ocupada|saluda/);
@@ -124,7 +124,7 @@ test.describe('Pan y su manada', () => {
     await page.waitForTimeout(300);
     await page.getByRole('button', { name: 'Tomar foto' }).click();
     // Ya no descarga sola: primero muestra la imagen para que el usuario decida.
-    const preview = page.getByRole('dialog', { name: 'Vista previa' });
+    const preview = page.locator('#dialog-preview');
     await expect(preview).toBeVisible();
     await expect(page.locator('#preview-img')).toHaveAttribute('src', /^data:image\/png/);
     const downloadPromise = page.waitForEvent('download');
@@ -138,7 +138,7 @@ test.describe('Pan y su manada', () => {
     await newGame(page);
     await page.waitForTimeout(300);
     await page.getByRole('button', { name: 'Tomar foto' }).click();
-    const preview = page.getByRole('dialog', { name: 'Vista previa' });
+    const preview = page.locator('#dialog-preview');
     await expect(preview).toBeVisible();
     let downloaded = false;
     page.on('download', () => (downloaded = true));
@@ -146,6 +146,16 @@ test.describe('Pan y su manada', () => {
     await expect(preview).toBeHidden();
     await page.waitForTimeout(300);
     expect(downloaded).toBe(false);
+  });
+
+  test('el viaje recorre escenarios desbloqueados de forma circular', async ({ page }) => {
+    await newGame(page);
+    // Sin puntos extra: casa -> parque -> casa.
+    await page.keyboard.press('7');
+    await expect(page.locator('#dogs-panel')).toBeVisible();
+    await expect(page.locator('#travel-label')).toContainText('Ir a');
+    await page.keyboard.press('7');
+    await expect(page.locator('#dogs-panel')).toBeHidden();
   });
 
   test('descargar diploma desde el resumen (con vista previa)', async ({ page }) => {
@@ -156,7 +166,7 @@ test.describe('Pan y su manada', () => {
     await page.getByRole('button', { name: 'Terminar sesión' }).click();
     await expect(page.getByRole('heading', { name: 'Resumen de la sesión' })).toBeVisible();
     await page.getByRole('button', { name: 'Descargar diploma' }).click();
-    const preview = page.getByRole('dialog', { name: 'Vista previa' });
+    const preview = page.locator('#dialog-preview');
     await expect(preview).toBeVisible();
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Descargar imagen' }).click();

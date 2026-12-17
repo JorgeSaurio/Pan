@@ -6,7 +6,7 @@ import type { GameState } from '../core/types';
 import { drawDog, drawHuman } from './characters';
 import { Effects } from './effects';
 import { drawPan } from './pan-sprite';
-import { drawHouse, drawPark, nightAmount } from './scenes';
+import { drawBeach, drawHouse, drawPark, drawParadise, nightAmount } from './scenes';
 
 export interface ViewOptions {
   reducedMotion: boolean;
@@ -43,7 +43,9 @@ export class Renderer {
     const ctx = this.ctx;
     const night = nightAmount(state.dayPhase);
     if (state.scene === 'house') drawHouse(ctx, night, t, view.reducedMotion);
-    else drawPark(ctx, night, t, view.reducedMotion);
+    else if (state.scene === 'park') drawPark(ctx, night, t, view.reducedMotion);
+    else if (state.scene === 'beach') drawBeach(ctx, night, t, view.reducedMotion);
+    else drawParadise(ctx, night, t, view.reducedMotion);
 
     const mood = computeMood(state.needs, state.pan.activity, isNight(state.dayPhase));
     const human = state.activeHuman;
@@ -56,7 +58,7 @@ export class Renderer {
       y: humanY,
       draw: () => drawHuman(ctx, human, humanX, humanY, t, view.reducedMotion, true),
     });
-    if (state.scene === 'park') {
+    if (state.scene !== 'house') {
       for (const dog of state.dogs) {
         const prev = this.lastDogX.get(dog.id) ?? dog.x;
         const moving = Math.abs(dog.x - prev) > 0.01 || Math.abs(dog.targetY - dog.y) > 2;

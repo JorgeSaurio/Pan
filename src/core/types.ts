@@ -14,7 +14,8 @@ export const DOG_IDS = ['toby', 'luna', 'coco'] as const;
 export type DogId = (typeof DOG_IDS)[number];
 
 export type SocialKind = 'greet' | 'play' | 'run';
-export type Scene = 'house' | 'park';
+/** Escenarios visitables. Se desbloquean por puntaje (ver SCENES en config/balance). */
+export type Scene = 'house' | 'park' | 'beach' | 'paradise';
 
 export type Activity =
   'idle' | 'eating' | 'drinking' | 'walking' | 'playing' | 'sleeping' | 'socializing';
