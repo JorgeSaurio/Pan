@@ -88,6 +88,10 @@ export interface GameState {
   stats: Stats;
   milestones: string[];
   rngSeed: number;
+  /** Comida (en unidades de hambre) aportada por premios en el día de juego actual. */
+  snackFoodToday: number;
+  /** Índice del día de juego al que corresponde `snackFoodToday` (se reinicia cada ciclo). */
+  snackDay: number;
 }
 
 export type Action =
@@ -98,6 +102,7 @@ export type Action =
   | { type: 'sleep' }
   | { type: 'social'; dog: DogId | 'nearest'; kind: SocialKind }
   | { type: 'switchHuman'; human?: HumanId }
+  | { type: 'snack' }
   | { type: 'travel' };
 
 export type GameEvent =

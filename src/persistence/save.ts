@@ -99,6 +99,8 @@ export const gameStateSchema = z.object({
     )
     .max(50),
   rngSeed: z.number().int(),
+  snackFoodToday: nonNeg.default(0),
+  snackDay: count.default(0),
 });
 
 const envelopeSchema = z.object({

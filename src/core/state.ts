@@ -29,6 +29,7 @@ import {
   playOutcome,
   playPoints,
   sleepPoints,
+  snackHungerGain,
   walkPoints,
   waterPoints,
   zeroPenalty,
@@ -85,6 +86,8 @@ export function createInitialState(seed = 12345): GameState {
     },
     milestones: [],
     rngSeed: seed,
+    snackFoodToday: 0,
+    snackDay: 0,
   };
 }
 
@@ -217,6 +220,12 @@ export function step(state: GameState, dt: number, input: StepInput): Result {
     elapsed: state.elapsed + dt,
     dayPhase: (state.dayPhase + dt / DAY_LENGTH_SECONDS) % 1,
   };
+
+  // Los premios se limitan por día de juego: al cambiar de día se reinicia el cupo.
+  const dayIndex = Math.floor(next.elapsed / DAY_LENGTH_SECONDS);
+  if (dayIndex !== next.snackDay) {
+    next = { ...next, snackDay: dayIndex, snackFoodToday: 0 };
+  }
 
   let needs = decayNeeds(next.needs, dt, night, next.pan.activity);
   if (next.pan.activity === 'sleeping' && next.pan.activityTotal > 0) {
@@ -480,6 +489,28 @@ export function act(state: GameState, action: Action): Result {
         });
       }
       events.push({ type: 'sound', name: 'bark' });
+      break;
+    }
+    case 'snack': {
+      // Un premio da puntos, pero nunca supera el 10 % de la comida diaria de Pan.
+      const gain = snackHungerGain(s.snackFoodToday);
+      if (gain <= 0) {
+        events.push({
+          type: 'tip',
+          text: 'Pan ya recibió suficientes premios hoy. Los premios no deben reemplazar su comida: cuida su dieta.',
+        });
+        break;
+      }
+      s = {
+        ...s,
+        needs: applyDelta(s.needs, { hunger: gain, happiness: EFFECTS.snack.happiness }),
+        snackFoodToday: s.snackFoodToday + gain,
+      };
+      s = withPoints(s, events, POINTS.snack, 'Premio bien merecido');
+      events.push({
+        type: 'info',
+        text: 'Un premio pequeño por portarse bien. Los premios son un gusto, no su comida.',
+      });
       break;
     }
     case 'travel': {

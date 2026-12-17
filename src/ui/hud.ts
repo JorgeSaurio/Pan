@@ -68,6 +68,7 @@ export class Hud {
           type === 'walk' ||
           type === 'play' ||
           type === 'sleep' ||
+          type === 'snack' ||
           type === 'travel'
         ) {
           onAction({ type });

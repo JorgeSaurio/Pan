@@ -66,6 +66,8 @@ export const EFFECTS = {
   socialPlay: { happiness: 10, exercise: 12, rest: -5 },
   socialRun: { happiness: 12, exercise: 20, rest: -10 },
   lick: { happiness: 5 },
+  /** Premio pequeño: un poco de comida y cariño, mucho menos que una comida. */
+  snack: { hunger: 4, happiness: 6 },
 } as const;
 
 /** Umbrales que condicionan los puntos. */
@@ -97,6 +99,21 @@ export const POINTS = {
   overfeedPenalty: -5,
   exhaustedPlayPenalty: -8,
   earlyWakePenalty: -3,
+  /** Puntos extra de un premio (snack). */
+  snack: 15,
+} as const;
+
+/**
+ * Premios (snacks): dan puntos, pero un premio nunca puede superar el 10 % de la
+ * comida diaria de Pan. Se limita por día de juego (un ciclo completo).
+ */
+export const SNACK = {
+  /** Fracción máxima de la "comida diaria" que pueden sumar los premios. */
+  dailyFoodFraction: 0.1,
+  /** Comida diaria de referencia, en "unidades de necesidad" (100 = barra llena 1 vez). */
+  dailyFoodUnits: 100,
+  /** Máximo de premios por día de juego. */
+  maxPerDay: 3,
 } as const;
 
 /** Segundos que una necesidad puede estar en 0 antes de cada penalización. */
