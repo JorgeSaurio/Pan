@@ -103,13 +103,42 @@
             <canvas
               id="game-canvas"
               tabindex="0"
-              aria-label="Escenario del juego. Usa las flechas para mover a Pan y los números para cuidarla. El estado de Pan está en el panel de necesidades; las acciones también están disponibles como botones más abajo."
+              aria-label="Escenario del juego. Usa las flechas para mover a Pan y los números para cuidarla. El estado de Pan está en la barra de necesidades; las acciones también están disponibles como botones más abajo."
               role="region"
             ></canvas>
+            <section class="needs-bar" aria-label="Necesidades de Pan">
+              <h2 class="hud-title">Necesidades</h2>
+              <ul id="needs" class="needs"></ul>
+            </section>
+            <div class="actions" role="group" aria-label="Acciones de cuidado">
+              <button type="button" class="btn action" data-action="feed">
+                <kbd>1</kbd> <span aria-hidden="true">🍖</span> Comer
+              </button>
+              <button type="button" class="btn action" data-action="water">
+                <kbd>2</kbd> <span aria-hidden="true">💧</span> Agua
+              </button>
+              <button type="button" class="btn action" data-action="walk">
+                <kbd>3</kbd> <span aria-hidden="true">🦮</span> Pasear
+              </button>
+              <button type="button" class="btn action" data-action="play">
+                <kbd>4</kbd> <span aria-hidden="true">🎾</span> Jugar
+              </button>
+              <button type="button" class="btn action" data-action="sleep">
+                <kbd>5</kbd> <span aria-hidden="true">😴</span> Dormir
+              </button>
+              <button type="button" class="btn action" data-action="snack">
+                <kbd>8</kbd> <span aria-hidden="true">🦴</span> Premio
+              </button>
+              <button type="button" class="btn action" data-action="social">
+                <kbd>6</kbd> <span aria-hidden="true">🐕</span> Saludar
+              </button>
+              <button type="button" class="btn action" data-action="travel" id="btn-travel">
+                <kbd>7</kbd> <span aria-hidden="true">🌳</span>
+                <span id="travel-label">Ir al parque</span>
+              </button>
+            </div>
           </div>
-          <aside class="hud" aria-label="Estado de Pan">
-            <h2 class="hud-title">Necesidades</h2>
-            <ul id="needs" class="needs"></ul>
+          <aside class="hud" aria-label="Quién cuida a Pan">
             <h2 class="hud-title">Quién cuida</h2>
             <div
               id="humans"
@@ -119,38 +148,12 @@
             ></div>
           </aside>
         </div>
-        <div class="actions" role="group" aria-label="Acciones de cuidado">
-          <button type="button" class="btn action" data-action="feed">
-            <kbd>1</kbd> <span aria-hidden="true">🍖</span> Comer
-          </button>
-          <button type="button" class="btn action" data-action="water">
-            <kbd>2</kbd> <span aria-hidden="true">💧</span> Agua
-          </button>
-          <button type="button" class="btn action" data-action="walk">
-            <kbd>3</kbd> <span aria-hidden="true">🦮</span> Pasear
-          </button>
-          <button type="button" class="btn action" data-action="play">
-            <kbd>4</kbd> <span aria-hidden="true">🎾</span> Jugar
-          </button>
-          <button type="button" class="btn action" data-action="sleep">
-            <kbd>5</kbd> <span aria-hidden="true">😴</span> Dormir
-          </button>
-          <button type="button" class="btn action" data-action="snack">
-            <kbd>8</kbd> <span aria-hidden="true">🦴</span> Premio
-          </button>
-          <button type="button" class="btn action" data-action="social">
-            <kbd>6</kbd> <span aria-hidden="true">🐕</span> Saludar
-          </button>
-          <button type="button" class="btn action" data-action="travel" id="btn-travel">
-            <kbd>7</kbd> <span aria-hidden="true">🌳</span>
-            <span id="travel-label">Ir al parque</span>
-          </button>
-        </div>
         <div id="dogs-panel" class="dogs-panel" hidden>
           <h2 class="hud-title" id="dogs-title">La manada del parque</h2>
           <div id="dogs" class="dogs"></div>
         </div>
         <div class="messages">
+          <div id="toasts" class="toasts" aria-hidden="true"></div>
           <p id="announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
           <ol id="log" class="log" aria-label="Últimos mensajes"></ol>
         </div>

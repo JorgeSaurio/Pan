@@ -28,7 +28,10 @@ const NEED_UI: Record<NeedKey, { icon: string; label: string }> = {
 };
 
 const SOCIAL_LABEL: Record<SocialKind, string> = { greet: 'Saludar', play: 'Jugar', run: 'Correr' };
-const MAX_LOG = 4;
+const MAX_LOG = 12;
+/** Tiempo que un aviso se ve como toast antes de archivarse en el log inferior. */
+const TOAST_MS = 2600;
+const TOAST_EXIT_MS = 320;
 
 interface NeedRow {
   fill: HTMLElement;
@@ -48,6 +51,7 @@ export class Hud {
   private readonly dogsTitle = byId('dogs-title');
   private readonly travelLabel = byId('travel-label');
   private readonly log = byId('log');
+  private readonly toasts = byId('toasts');
   private readonly announcer = byId('announcer');
   private readonly dogStatus = new Map<DogId, HTMLElement>();
   private readonly dogCards = new Map<DogId, HTMLElement>();
@@ -215,12 +219,30 @@ export class Hud {
     }
   }
 
-  /** Muestra un mensaje en el registro visible y lo deja listo para anunciar. */
+  /**
+   * Muestra un aviso: aparece como **toast** a la izquierda (sin moverse del juego)
+   * y, al desvanecerse, se archiva en el log inferior. El historial queda además
+   * listo para anunciar por el lector de pantalla (`flush`).
+   */
   message(text: string, variant: 'info' | 'tip' | 'points-up' | 'points-down' = 'info'): void {
     const li = el('li', { className: variant, text });
     this.log.prepend(li);
     while (this.log.children.length > MAX_LOG) this.log.lastElementChild?.remove();
     this.pending.push(variant === 'tip' ? `Consejo: ${text}` : text);
+    this.showToast(text, variant);
+  }
+
+  /** Crea el toast animado; se autodescarta y queda archivado (visible) en el log. */
+  private showToast(text: string, variant: 'info' | 'tip' | 'points-up' | 'points-down'): void {
+    const toast = el('div', { className: `toast ${variant} enter`, text });
+    this.toasts.appendChild(toast);
+    // Siguiente frame: quitar `enter` para animar la entrada desde la izquierda.
+    requestAnimationFrame(() => toast.classList.remove('enter'));
+    const remove = (): void => {
+      toast.classList.add('leave');
+      window.setTimeout(() => toast.remove(), TOAST_EXIT_MS);
+    };
+    window.setTimeout(remove, TOAST_MS);
   }
 
   /** Anuncia juntos todos los mensajes acumulados desde el último anuncio. */
@@ -240,6 +262,7 @@ export class Hud {
 
   clearLog(): void {
     this.log.replaceChildren();
+    this.toasts.replaceChildren();
     this.lastRefresh = -Infinity;
   }
 
