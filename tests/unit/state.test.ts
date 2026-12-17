@@ -269,6 +269,33 @@ describe('state: premios (snack)', () => {
   });
 });
 
+describe('state: ladrido por click (controlado)', () => {
+  it('hacer click en un perrito presente lo hace ladrar', () => {
+    const s: GameState = { ...createInitialState(), scene: 'park' };
+    const r = doAct(s, { type: 'bark', dog: 'toby' });
+    expect(r.events.some((e) => e.type === 'sound' && e.name === 'bark')).toBe(true);
+    expect(r.state.dogs.find((d) => d.id === 'toby')?.barksInRow).toBe(1);
+    // No altera la actividad de Pan: ladrar es del perrito, no de Pan.
+    expect(r.state.pan.activity).toBe('idle');
+  });
+
+  it('no se puede obligar a ladrar: spam da consejo y no suma racha', () => {
+    const s: GameState = { ...createInitialState(), scene: 'park' };
+    const first = doAct(s, { type: 'bark', dog: 'toby' }).state;
+    const again = doAct(first, { type: 'bark', dog: 'toby' });
+    expect(again.events.some((e) => e.type === 'tip')).toBe(true);
+    expect(again.state.dogs.find((d) => d.id === 'toby')?.barksInRow).toBe(1);
+  });
+
+  it('un perrito que no está en el escenario no ladra', () => {
+    const s: GameState = { ...createInitialState(), scene: 'park' };
+    const before = s.dogs.find((d) => d.id === 'coral')?.barksInRow;
+    const r = doAct(s, { type: 'bark', dog: 'coral' });
+    expect(r.state.dogs.find((d) => d.id === 'coral')?.barksInRow).toBe(before);
+    expect(r.events).toHaveLength(0);
+  });
+});
+
 describe('state: escenarios desbloqueables', () => {
   it('con 150 puntos el viaje abre la playa', () => {
     const s = { ...createInitialState(), score: 150 };

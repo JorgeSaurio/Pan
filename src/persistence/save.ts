@@ -51,6 +51,9 @@ const dogSchema = z.object({
   trust: z.number().finite().min(0).max(10),
   // Campos agregados después: con valor por defecto, los guardados anteriores siguen cargando.
   socialReady: nonNeg.default(0),
+  barksInRow: z.number().int().min(0).max(1e9).default(0),
+  barkCooldown: nonNeg.default(0),
+  barkIdle: nonNeg.default(0),
 });
 
 export const gameStateSchema = z.object({
