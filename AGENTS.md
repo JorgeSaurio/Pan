@@ -59,13 +59,15 @@ E2E: si Playwright se actualiza, `npx playwright install chromium firefox webkit
 - Pendiente / próximos pasos posibles: subir TS7 cuando typescript-eslint lo soporte; migrar hosting para activar `_headers`; mejoras de contenido/juego según pida el usuario.
 
 ## Backlog para mañana (2026-12-18)
-Interacciones con mouse + ajustes de UI/HUD. Números según los dejó el usuario (no hay #2).
+Interacciones con mouse + ajustes de UI/HUD. **Ya creadas como issues reales de GitHub** — mañana solo hay que ejecutarlas (una rama/PR por issue, o agrupando 5/6/7 por ser el mismo rediseño de layout).
 
-1. **Click en un perrito → ladrido.** Interacción con mouse: al presionar a un perrito emite un ladrido. **Ladridos controlados**: no más de 4 seguidos ni demasiado seguidos en el tiempo; no se le puede obligar a ladrar (respetar el "no quiere").
-3. **Click en la cama → Pan va a dormir.** Igual con el bebedero (agua) y el plato (comida): click en el objeto dispara la acción correspondiente (dormir/beber/comer).
-4. **Necesidades fisiológicas.** Pan necesita hacer pipí y popó: añadir necesidad(es) y un **aviso/alerta** cuando toque. (Implica tocar `NEED_KEYS`/`Needs`, HUD de barras, decay en `step`, y probablemente el save + migración.)
-5. **Avisos como toasts.** Las notificaciones de abajo (puntos, lengüetazos, etc.) pasan a **toast a la izquierda de la pantalla**; al desaparecer se archivan en un log en la parte de abajo (el actual `#log`). Motivo: hoy hay que desplazarse para ver un aviso y se pierde el foco del juego.
-6. **Ancho de la barra de necesidades = ancho del juego.** La barra es más larga que el canvas; igualar (agrandar una o achicar la otra).
-7. **Botones de acción más pequeños**, justo debajo del canvas + barra de necesidades.
+| # (usuario) | Issue | Tema |
+|---|---|---|
+| 1 | **#27** | Click en perrito → ladrido controlado (máx 4 seguidos/cooldown, no forzable) |
+| 3 | **#28** | Click en cama/agua/comida → dispara dormir/beber/comer |
+| 4 | **#29** | Necesidades de pipí/popó con aviso/alerta (toca `NEED_KEYS`, HUD, save+migración) |
+| 5 | **#30** | Avisos como toast a la izquierda; al desaparecer se archivan en log inferior |
+| 6 | **#31** | Igualar ancho de la barra de necesidades al canvas |
+| 7 | **#32** | Botones de acción más pequeños, justo bajo el canvas + barra |
 
-Notas de implementación: el click sobre perrito/cama/agua/comida requiere **hit-testing** sobre el canvas (objeto→coordenadas; ya existen `HOUSE_SPOTS` y las posiciones de perros). Los ladridos controlados deben vivir como estado (p. ej. contador/cooldown por perro) y respetar las reglas de `entities.ts`. Coordinar 5/6/7 como un mismo rediseño de layout del HUD. Verificar E2E (hay asserts de `#dogs-panel`, `#travel-label`, `#log`).
+Notas de implementación: el click sobre perrito/cama/agua/comida requiere **hit-testing** sobre el canvas (objeto→coordenadas; ya existen `HOUSE_SPOTS` y las posiciones de perros). Los ladridos controlados deben vivir como estado (contador/cooldown por perro) y respetar las reglas de `entities.ts`. Coordinar #30/#31/#32 como un mismo rediseño de layout del HUD. Verificar E2E (hay asserts de `#dogs-panel`, `#travel-label`, `#log`). Cada issue tiene checklist de criterios de aceptación.
