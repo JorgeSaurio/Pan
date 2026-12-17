@@ -1,7 +1,14 @@
 import { z } from 'zod';
-import { DOG_IDS, type GameState } from '../core/types';
+import { DOG_IDS, HUMAN_IDS, type HumanId } from '../config/ids';
+import type { GameState } from '../core/types';
 import { createDogs } from '../core/dogs-ai';
 import { sha256Hex } from './sha256';
+
+// Modo `jitless`: zod no usa `new Function`/eval. La CSP estricta del build
+// (`script-src 'self'`, sin `unsafe-eval`) bloquearía el JIT de zod en Firefox/Safari.
+// Debe fijarse ANTES de construir cualquier esquema. Se configura aquí (además de en
+// options.ts) para no depender del orden de imports: este módulo puede cargarse primero.
+z.config({ jitless: true });
 
 export { sha256Hex };
 
@@ -19,9 +26,10 @@ const MAX_SAVE_BYTES = 64 * 1024;
 const need = z.number().finite().min(0).max(100);
 const nonNeg = z.number().finite().min(0).max(1e9);
 const count = z.number().int().min(0).max(1e9);
-const humanEnum = z.enum(['sofia', 'tomas', 'rosa']);
+const humanEnum = z.enum(HUMAN_IDS);
 const dogEnum = z.enum(DOG_IDS);
-const perHuman = (schema: z.ZodNumber) => z.object({ sofia: schema, tomas: schema, rosa: schema });
+const perHuman = <T extends z.ZodTypeAny>(schema: T) =>
+  z.object(Object.fromEntries(HUMAN_IDS.map((h) => [h, schema])) as { [K in HumanId]: T });
 const coord = z.number().finite().min(-100).max(2000);
 
 /** Un valor booleano por cada perro, derivado de DOG_IDS (única fuente de verdad). */
