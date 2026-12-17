@@ -27,8 +27,8 @@ npm run preview      # serves the build (with the CSP active) at http://localhos
 npm run lint
 npm run typecheck
 npm run test:coverage      # Vitest, 85% threshold on src/core and src/persistence
-npx playwright install chromium
-npm run test:e2e           # Playwright against the production build (includes axe-core accessibility scans)
+npx playwright install     # all three engines (chromium, firefox, webkit)
+npm run test:e2e           # Playwright against the production build (includes axe-core scans and an offline/PWA test)
 npm audit
 ```
 
@@ -50,6 +50,9 @@ Every action also has a large on-screen button (at least 44 px) for mouse and to
 ## Progresión y escenarios
 - **Premios (tecla 8):** un snack da +15 puntos y un poco de cariño, pero **nunca supera el 10 % de la comida diaria** de Pan (cupo que se reinicia cada día de juego). Los premios son un gusto, no su comida.
 - **Escenarios desbloqueables:** además de la **casa** y el **parque**, al llegar a **150 puntos** se abre la **playa** (Coral y Marea) y a los **250** el **paraíso perruno** (Copito y Canela: pradera con huesitos, premios y amor). El botón de viajar (**7**) recorre en círculo los escenarios que ya tengas desbloqueados; cada uno tiene su propia manada.
+
+## Offline / PWA
+The production build registers a service worker (`sw.js`, generated at build time by `vite.config.ts`) that caches the app shell and the hashed assets on first visit. After that the game opens and is fully playable **without a network connection**. The build CSP allows it via `worker-src 'self'`; `script-src`/`style-src` stay `'self'` (no `unsafe-*`). The service worker is production-only (the dev server is untouched).
 
 ## Project structure
 ```
