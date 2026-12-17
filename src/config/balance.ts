@@ -66,6 +66,8 @@ export const EFFECTS = {
   socialPlay: { happiness: 10, exercise: 12, rest: -5 },
   socialRun: { happiness: 12, exercise: 20, rest: -10 },
   lick: { happiness: 5 },
+  /** Premio pequeño: un poco de comida y cariño, mucho menos que una comida. */
+  snack: { hunger: 4, happiness: 6 },
 } as const;
 
 /** Umbrales que condicionan los puntos. */
@@ -97,6 +99,21 @@ export const POINTS = {
   overfeedPenalty: -5,
   exhaustedPlayPenalty: -8,
   earlyWakePenalty: -3,
+  /** Puntos extra de un premio (snack). */
+  snack: 15,
+} as const;
+
+/**
+ * Premios (snacks): dan puntos, pero un premio nunca puede superar el 10 % de la
+ * comida diaria de Pan. Se limita por día de juego (un ciclo completo).
+ */
+export const SNACK = {
+  /** Fracción máxima de la "comida diaria" que pueden sumar los premios. */
+  dailyFoodFraction: 0.1,
+  /** Comida diaria de referencia, en "unidades de necesidad" (100 = barra llena 1 vez). */
+  dailyFoodUnits: 100,
+  /** Máximo de premios por día de juego. */
+  maxPerDay: 3,
 } as const;
 
 /** Segundos que una necesidad puede estar en 0 antes de cada penalización. */
@@ -145,8 +162,7 @@ export const WORLD = {
 } as const;
 
 /** Otros perritos. */
-export const DOGS = {
-  energyMax: 100,
+export const DOGS = {  energyMax: 100,
   energyRecoveryPerSecond: 2,
   cooldownSeconds: 4,
   /** Socializar con un mismo perrito da puntos como máximo una vez en este lapso. */
@@ -157,7 +173,24 @@ export const DOGS = {
   toby: { minEnergy: 20 },
   luna: { trustForPlay: 2, trustForRun: 4, trustMax: 10 },
   coco: { minEnergyGreet: 15, minEnergyPlay: 50 },
+  coral: { minEnergy: 20 },
+  marea: { minEnergyPlay: 40 },
+  copito: { minEnergyRun: 30 },
 } as const;
+
+/**
+ * Escenarios y su desbloqueo por puntaje. La casa y el parque están siempre
+ * disponibles; la playa y el paraíso perruno se abren al alcanzar su umbral.
+ */
+export const SCENES = {
+  house: { label: 'Casa', minScore: 0 },
+  park: { label: 'Parque', minScore: 0 },
+  beach: { label: 'Playa', minScore: 150 },
+  paradise: { label: 'Paraíso perruno', minScore: 250 },
+} as const;
+
+/** Orden de viaje circular entre todos los escenarios (con desbloqueo por puntaje). */
+export const SCENE_ORDER = ['house', 'park', 'beach', 'paradise'] as const;
 
 /** Autoguardado. */
 export const AUTOSAVE_SECONDS = 15;

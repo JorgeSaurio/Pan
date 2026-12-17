@@ -1,7 +1,9 @@
 import {
+  EFFECTS,
   EXEMPLARY_SECONDS,
   HUMAN_BONUS,
   POINTS,
+  SNACK,
   THRESHOLDS,
   ZERO_PENALTY_INTERVAL,
 } from '../config/balance';
@@ -90,4 +92,23 @@ export function exemplaryProgress(
   const next = timer + dt;
   if (next >= EXEMPLARY_SECONDS) return { timer: 0, delta: POINTS.exemplary };
   return { timer: next, delta: 0 };
+}
+
+/**
+ * Comida acumulada que pueden aportar los premios en un mismo día de juego.
+ * El 10 % de la comida diaria; redondeado hacia abajo para no pasarse del tope.
+ */
+export function snackDailyFoodCap(): number {
+  return Math.floor(SNACK.dailyFoodUnits * SNACK.dailyFoodFraction);
+}
+
+/**
+ * Un premio nunca debe sumar más del 10 % de la comida diaria. Devuelve la
+ * necesidad de hambre que el premio puede rellenar realmente (puede ser 0 si ya
+ * se usó todo el cupo del día). `foodUsedToday` es la comida ya aportada por
+ * premios en el día en curso.
+ */
+export function snackHungerGain(foodUsedToday: number): number {
+  const remaining = Math.max(0, snackDailyFoodCap() - foodUsedToday);
+  return Math.min(EFFECTS.snack.hunger, remaining);
 }
