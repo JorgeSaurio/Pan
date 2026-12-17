@@ -1,6 +1,7 @@
 import { CATEGORY_LABEL, milestonesByCategory } from '../core/album';
 import { HUMANS } from '../core/content';
-import { DOGS, SCENES } from '../config/balance';
+import { SCENES } from '../config/balance';
+import { DOG_ENTITIES } from '../config/entities';
 import { DOG_INFO, dogsInScene } from '../core/dogs-ai';
 import { computeMood, isNight } from '../core/needs';
 import { nextScene } from '../core/scene-access';
@@ -184,7 +185,8 @@ export class Hud {
     if (!this.dogsPanel.hidden) {
       setText(this.dogsTitle, `La manada · ${SCENES[state.scene].label}`);
       this.updateDogs(state);
-    }    const target = nextScene(state.scene, state.score);
+    }
+    const target = nextScene(state.scene, state.score);
     setText(
       this.travelLabel,
       target === state.scene ? 'Sin otros escenarios' : `Ir a ${SCENES[target].label}`,
@@ -200,8 +202,9 @@ export class Hud {
       if (card) card.hidden = !present.has(dog.id);
       if (!node || !present.has(dog.id)) continue;
       const parts = [`Energía ${Math.round(dog.energy)}`];
-      if (dog.id === 'luna') {
-        const goal = DOGS.luna.trustForRun;
+      const dogma = DOG_ENTITIES[dog.id].rules;
+      if (dogma.trustMax !== undefined && dogma.trustForRun !== undefined) {
+        const goal = dogma.trustForRun;
         parts.push(
           dog.trust >= goal ? 'Confianza máxima' : `Confianza ${Math.floor(dog.trust)}/${goal}`,
         );
