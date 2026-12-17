@@ -119,25 +119,47 @@ test.describe('Pan y su manada', () => {
     await expect(page.locator('#dogs')).toContainText('Da puntos');
   });
 
-  test('tomar foto descarga un PNG sin errores', async ({ page }) => {
+  test('tomar foto la muestra en vista previa y se puede descargar', async ({ page }) => {
     await newGame(page);
     await page.waitForTimeout(300);
-    const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Tomar foto' }).click();
+    // Ya no descarga sola: primero muestra la imagen para que el usuario decida.
+    const preview = page.getByRole('dialog', { name: 'Vista previa' });
+    await expect(preview).toBeVisible();
+    await expect(page.locator('#preview-img')).toHaveAttribute('src', /^data:image\/png/);
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Descargar imagen' }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/^pan-\d{4}-\d{2}-\d{2}-\d+pts\.png$/);
-    await expect(page.locator('#log')).toContainText('Foto guardada');
+    await expect(preview).toBeHidden();
   });
 
-  test('descargar diploma desde el resumen', async ({ page }) => {
+  test('vista previa de foto se puede cancelar sin descargar', async ({ page }) => {
+    await newGame(page);
+    await page.waitForTimeout(300);
+    await page.getByRole('button', { name: 'Tomar foto' }).click();
+    const preview = page.getByRole('dialog', { name: 'Vista previa' });
+    await expect(preview).toBeVisible();
+    let downloaded = false;
+    page.on('download', () => (downloaded = true));
+    await page.getByRole('button', { name: 'Volver' }).click();
+    await expect(preview).toBeHidden();
+    await page.waitForTimeout(300);
+    expect(downloaded).toBe(false);
+  });
+
+  test('descargar diploma desde el resumen (con vista previa)', async ({ page }) => {
     await newGame(page);
     await page.keyboard.press('1');
     await expect.poll(() => score(page)).toBeGreaterThan(0);
     await page.keyboard.press('p');
     await page.getByRole('button', { name: 'Terminar sesión' }).click();
     await expect(page.getByRole('heading', { name: 'Resumen de la sesión' })).toBeVisible();
-    const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Descargar diploma' }).click();
+    const preview = page.getByRole('dialog', { name: 'Vista previa' });
+    await expect(preview).toBeVisible();
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Descargar imagen' }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/^diploma-pan-\d{4}-\d{2}-\d{2}\.png$/);
   });
