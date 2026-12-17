@@ -95,6 +95,22 @@ describe('persistence', () => {
     }
   });
 
+  it('migra un guardado antiguo de 3 perros a los 7 actuales', async () => {
+    const old = JSON.parse(JSON.stringify(createInitialState()));
+    // Simula un guardado previo: solo los 3 perros del parque.
+    old.dogs = old.dogs.filter((d: { id: string }) => ['toby', 'luna', 'coco'].includes(d.id));
+    old.stats.dogsMet = { toby: true, luna: false, coco: false };
+    const data = JSON.stringify(old);
+    const r = await deserialize(JSON.stringify({ version: 1, checksum: sha256Hex(data), data }));
+    expect(r.status).toBe('ok');
+    if (r.status === 'ok') {
+      expect(r.state.dogs).toHaveLength(7);
+      expect(r.state.dogs.every((d) => d.socialReady === 0)).toBe(true);
+      expect(r.state.stats.dogsMet.toby).toBe(true);
+      expect(r.state.stats.dogsMet.coral).toBe(false);
+    }
+  });
+
   it('guarda y carga un estado válido', async () => {
     const store = new MemoryStore();
     const state = { ...createInitialState(), score: 42 };

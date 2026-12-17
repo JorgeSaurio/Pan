@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { POINTS } from '../../src/config/balance';
+import { POINTS, SNACK } from '../../src/config/balance';
 import {
   addScore,
   exemplaryProgress,
@@ -8,6 +8,8 @@ import {
   playOutcome,
   playPoints,
   sleepPoints,
+  snackDailyFoodCap,
+  snackHungerGain,
   waterPoints,
   zeroPenalty,
 } from '../../src/core/scoring';
@@ -75,5 +77,17 @@ describe('scoring', () => {
     expect(exemplaryProgress(59, good, 0.5)).toEqual({ timer: 59.5, delta: 0 });
     expect(exemplaryProgress(59.8, good, 0.5)).toEqual({ timer: 0, delta: POINTS.exemplary });
     expect(exemplaryProgress(40, n(), 1)).toEqual({ timer: 0, delta: 0 });
+  });
+
+  it('el premio nunca supera el 10 % de la comida diaria', () => {
+    const cap = snackDailyFoodCap();
+    expect(cap).toBe(Math.floor(SNACK.dailyFoodUnits * SNACK.dailyFoodFraction));
+    // Primer premio: aporta lo máximo por premio, salvo que el cupo sea menor.
+    expect(snackHungerGain(0)).toBe(Math.min(cap, 4));
+    // Agotado el cupo, no queda ganancia.
+    expect(snackHungerGain(cap)).toBe(0);
+    expect(snackHungerGain(cap + 100)).toBe(0);
+    // A medio cupo, se limita al remanente.
+    expect(snackHungerGain(cap - 1)).toBe(1);
   });
 });

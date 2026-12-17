@@ -16,7 +16,8 @@ import { byId, el } from './ui/dom';
 import { renderDiploma } from './ui/diploma';
 import { Hud } from './ui/hud';
 import { applyDocumentOptions, bindOptions, setMutedCheckbox } from './ui/options-ui';
-import { downloadDataUrl, renderPhoto } from './ui/photo';
+import { renderPhoto } from './ui/photo';
+import { showPreview, takePendingDownload } from './ui/preview';
 
 /** Almacenamiento seguro: si localStorage no está disponible, el juego funciona sin guardar. */
 function createStore(): KeyValueStore {
@@ -264,17 +265,20 @@ function resume(): void {
   canvas.focus();
 }
 
-/** Toma una foto enmarcada del fotograma actual y la descarga como PNG. */
+/** Genera la foto enmarcada y la muestra en vista previa antes de descargar. */
 function takePhoto(): void {
   if (!state || !inGame) return;
   const dataUrl = renderPhoto(canvas, state, { highContrast: options.highContrast });
   const stamp = new Date().toISOString().slice(0, 10);
-  downloadDataUrl(dataUrl, `pan-${stamp}-${state.score}pts.png`);
-  hud.message('¡Foto guardada! Búscala en tus descargas.');
-  hud.flush();
+  showPreview({
+    title: 'Tu foto de Pan',
+    hint: 'Así quedó la foto. Si te gusta, descárgala; si no, vuelve e intenta otra toma.',
+    dataUrl,
+    filename: `pan-${stamp}-${state.score}pts.png`,
+  });
 }
 
-/** Descarga el certificado de cuidador responsable como PNG. */
+/** Genera el certificado y lo muestra en vista previa antes de descargar. */
 function downloadDiploma(): void {
   if (!state) return;
   const dataUrl = renderDiploma(state, {
@@ -283,7 +287,12 @@ function downloadDiploma(): void {
   });
   if (!dataUrl) return;
   const stamp = new Date().toISOString().slice(0, 10);
-  downloadDataUrl(dataUrl, `diploma-pan-${stamp}.png`);
+  showPreview({
+    title: 'Tu diploma',
+    hint: 'Este es tu Certificado de Cuidador Responsable. Revísalo antes de descargarlo.',
+    dataUrl,
+    filename: `diploma-pan-${stamp}.png`,
+  });
 }
 
 function endSession(): void {
@@ -413,6 +422,13 @@ function init(): void {
   byId('btn-end').addEventListener('click', endSession);
   byId('btn-photo').addEventListener('click', takePhoto);
   byId('btn-diploma').addEventListener('click', downloadDiploma);
+  byId('btn-preview-download').addEventListener('click', () => {
+    takePendingDownload();
+    byId<HTMLDialogElement>('dialog-preview').close();
+  });
+  byId('btn-preview-cancel').addEventListener('click', () =>
+    byId<HTMLDialogElement>('dialog-preview').close(),
+  );
   byId('btn-album').addEventListener('click', () => {
     if (!state) return;
     hud.renderAlbum(state);

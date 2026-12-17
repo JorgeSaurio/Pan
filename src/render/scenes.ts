@@ -224,3 +224,122 @@ export function drawPark(
   rect(ctx, '#5b3b27', 530, 310, 8, 26);
   rect(ctx, '#5b3b27', 622, 310, 8, 26);
 }
+
+/** Playa: cielo, mar con olas y arena. Los perritos del mar deambulan por la arena. */
+export function drawBeach(
+  ctx: CanvasRenderingContext2D,
+  night: number,
+  t: number,
+  reducedMotion: boolean,
+): void {
+  sky(ctx, 0, 0, W, WORLD.groundTop, night);
+  sunOrMoon(ctx, 150, 90, 40, night);
+  // Mar
+  const seaTop = WORLD.groundTop - 70;
+  rect(ctx, mix(S.sea, S.seaDeep, night * 0.7), 0, seaTop, W, WORLD.groundTop - seaTop + 30);
+  // Olas (bandas de espuma que se mueven despacio)
+  ctx.fillStyle = mix(S.foam, '#9fc9dd', night * 0.6);
+  for (let i = 0; i < 5; i++) {
+    const y = seaTop + 12 + i * 14;
+    const dx = reducedMotion ? 0 : Math.sin(t * 0.8 + i) * 14;
+    ctx.beginPath();
+    ctx.ellipse(200 + dx + i * 150, y, 70, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Arena
+  rect(ctx, mix(S.sand, S.sandWet, night * 0.6), 0, WORLD.groundTop, W, H - WORLD.groundTop);
+  ctx.fillStyle = mix(S.sandWet, '#8a6f3f', night * 0.6);
+  for (let i = 0; i < 70; i++) {
+    const gx = (i * 89) % W;
+    const gy = WORLD.groundTop + 10 + ((i * 53) % 160);
+    ctx.fillRect(gx, gy, 3, 3);
+  }
+  // Conchas decorativas
+  ctx.fillStyle = '#fff3e0';
+  for (const [sx, sy] of [
+    [140, 470],
+    [420, 500],
+    [780, 460],
+  ] as const) {
+    ctx.beginPath();
+    ctx.arc(sx, sy, 7, Math.PI, Math.PI * 2);
+    ctx.fill();
+  }
+  // Penumbra nocturna
+  if (night > 0) {
+    ctx.fillStyle = `rgba(20, 24, 60, ${0.35 * night})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+
+/** Paraíso perruno: pradera florida, muchos huesitos, premios y corazones. */
+export function drawParadise(
+  ctx: CanvasRenderingContext2D,
+  night: number,
+  t: number,
+  reducedMotion: boolean,
+): void {
+  sky(ctx, 0, 0, W, WORLD.groundTop, night);
+  sunOrMoon(ctx, 800, 80, 36, night);
+  // Arcoíris tenue de fondo
+  const rainbow = ['#ff8fab', '#ffd166', '#8fd694', '#89c2ff'];
+  rainbow.forEach((c, i) => {
+    ctx.strokeStyle = c;
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.arc(480, WORLD.groundTop + 20, 260 - i * 10, Math.PI, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  });
+  // Pradera
+  rect(ctx, mix('#7ec96a', '#2d5a35', night * 0.7), 0, WORLD.groundTop, W, H - WORLD.groundTop);
+  // Colinas suaves
+  ctx.fillStyle = mix('#a6e08f', '#2f4f3a', night * 0.6);
+  ctx.beginPath();
+  ctx.ellipse(200, WORLD.groundTop + 30, 300, 70, 0, Math.PI, Math.PI * 2);
+  ctx.ellipse(760, WORLD.groundTop + 30, 320, 80, 0, Math.PI, Math.PI * 2);
+  ctx.fill();
+  // Flores
+  for (let i = 0; i < 40; i++) {
+    const fx = (i * 131) % W;
+    const fy = WORLD.groundTop + 20 + ((i * 47) % 150);
+    const sway = reducedMotion ? 0 : Math.sin(t * 1.5 + i) * 1;
+    ctx.fillStyle = ['#f06292', '#ffd54f', '#81c784', '#ba68c8'][i % 4] ?? '#f06292';
+    ctx.beginPath();
+    ctx.arc(fx + sway, fy, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Huesitos y premios esparcidos por el suelo
+  const bone = (x: number, y: number): void => {
+    ctx.fillStyle = '#fff4e2';
+    ctx.beginPath();
+    ctx.roundRect(x - 9, y - 2, 18, 4, 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x - 9, y - 3, 3, 0, Math.PI * 2);
+    ctx.arc(x - 9, y + 3, 3, 0, Math.PI * 2);
+    ctx.arc(x + 9, y - 3, 3, 0, Math.PI * 2);
+    ctx.arc(x + 9, y + 3, 3, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  for (const [bx, by] of [
+    [180, 490],
+    [520, 520],
+    [860, 480],
+    [700, 515],
+  ] as const) {
+    bone(bx, by);
+  }
+  // Corazones que flotan
+  ctx.fillStyle = '#ff5c8a';
+  for (let i = 0; i < 3; i++) {
+    const hy = 120 + i * 26 + (reducedMotion ? 0 : Math.sin(t + i) * 6);
+    ctx.font = '24px system-ui, sans-serif';
+    ctx.fillText('💗', 120 + i * 40, hy);
+  }
+  if (night > 0) {
+    ctx.fillStyle = `rgba(20, 24, 60, ${0.32 * night})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+}

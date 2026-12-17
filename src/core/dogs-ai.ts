@@ -1,49 +1,54 @@
 import { DOGS, THRESHOLDS, WORLD } from '../config/balance';
 import { nextRandom } from './rng';
-import type { DogId, DogState, Needs, SocialKind } from './types';
+import { DOGS_BY_SCENE, type DogId, type DogState, type Needs, type Scene, type SocialKind } from './types';
 
 export const DOG_INFO: Record<DogId, { name: string; trait: string }> = {
   toby: { name: 'Toby', trait: 'juguetón' },
   luna: { name: 'Luna', trait: 'tímida' },
   coco: { name: 'Coco', trait: 'mayor y tranquilo' },
+  coral: { name: 'Coral', trait: 'amante del agua' },
+  marea: { name: 'Marea', trait: 'serena y mayor' },
+  copito: { name: 'Copito', trait: 'pequeño y travieso' },
+  canela: { name: 'Canela', trait: 'dulce y sociable' },
+};
+
+/** Posición inicial de cada perrito en su escenario (solo se ve el del escenario actual). */
+const DOG_SPAWN: Record<DogId, { x: number; y: number; energy: number }> = {
+  toby: { x: 200, y: 430, energy: 100 },
+  luna: { x: 820, y: 370, energy: 100 },
+  coco: { x: 650, y: 470, energy: 70 },
+  coral: { x: 300, y: 450, energy: 100 },
+  marea: { x: 700, y: 460, energy: 75 },
+  copito: { x: 250, y: 450, energy: 100 },
+  canela: { x: 640, y: 430, energy: 95 },
 };
 
 export function createDogs(): DogState[] {
-  return [
-    {
-      id: 'toby',
-      x: 200,
-      y: 430,
-      targetX: 200,
-      targetY: 430,
-      energy: 100,
+  return (Object.keys(DOG_SPAWN) as DogId[]).map((id) => {
+    const s = DOG_SPAWN[id];
+    return {
+      id,
+      x: s.x,
+      y: s.y,
+      targetX: s.x,
+      targetY: s.y,
+      energy: s.energy,
       cooldown: 0,
       trust: 0,
       socialReady: 0,
-    },
-    {
-      id: 'luna',
-      x: 820,
-      y: 370,
-      targetX: 820,
-      targetY: 370,
-      energy: 100,
-      cooldown: 0,
-      trust: 0,
-      socialReady: 0,
-    },
-    {
-      id: 'coco',
-      x: 650,
-      y: 470,
-      targetX: 650,
-      targetY: 470,
-      energy: 70,
-      cooldown: 0,
-      trust: 0,
-      socialReady: 0,
-    },
-  ];
+    };
+  });
+}
+
+/** Ids de los perros que habitan un escenario. */
+export function sceneDogIds(scene: Scene): readonly DogId[] {
+  return DOGS_BY_SCENE[scene];
+}
+
+/** Subconjunto de perros visibles/interactuables en un escenario. */
+export function dogsInScene(dogs: readonly DogState[], scene: Scene): DogState[] {
+  const ids = DOGS_BY_SCENE[scene];
+  return dogs.filter((d) => ids.includes(d.id));
 }
 
 export type Willingness = { ok: true } | { ok: false; tip: string };
@@ -94,6 +99,32 @@ export function willingness(dog: DogState, kind: SocialKind, panNeeds: Needs): W
         return { ok: false, tip: 'Coco está durmiendo la siesta. Déjalo descansar.' };
       }
       return { ok: true };
+    case 'coral':
+      if (dog.energy < DOGS.coral.minEnergy) {
+        return { ok: false, tip: 'Coral está nadando en el mar. Espera a que vuelva a la arena.' };
+      }
+      return { ok: true };
+    case 'marea':
+      if (kind === 'run') {
+        return {
+          ok: false,
+          tip: 'Marea es mayorita: corre con calma por la orilla, no carreras.',
+        };
+      }
+      if (kind === 'play' && dog.energy < DOGS.marea.minEnergyPlay) {
+        return { ok: false, tip: 'Marea prefiere descansar un rato a la orilla antes de jugar.' };
+      }
+      return { ok: true };
+    case 'copito':
+      if (kind === 'run' && dog.energy < DOGS.copito.minEnergyRun) {
+        return { ok: false, tip: 'Copito es pequeño y ya está agotado de tanto correr.' };
+      }
+      return { ok: true };
+    case 'canela':
+      if (dog.cooldown > 0) {
+        return { ok: false, tip: 'Canela ya jugó hace un momento: le gusta un respiro entre juegos.' };
+      }
+      return { ok: true };
   }
 }
 
@@ -124,8 +155,9 @@ export function nearestDog(dogs: readonly DogState[], x: number, y: number): Dog
 }
 
 function speedFor(dog: DogState): number {
-  if (dog.id === 'coco') return WORLD.dogSpeed * 0.5;
+  if (dog.id === 'coco' || dog.id === 'marea') return WORLD.dogSpeed * 0.5;
   if (dog.id === 'toby') return WORLD.dogSpeed * 1.4;
+  if (dog.id === 'copito') return WORLD.dogSpeed * 1.2;
   return WORLD.dogSpeed;
 }
 

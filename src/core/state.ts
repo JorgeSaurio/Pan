@@ -6,6 +6,7 @@ import {
   HOUSE_SPOTS,
   INITIAL_NEEDS,
   POINTS,
+  SCENES,
   THRESHOLDS,
   WORLD,
 } from '../config/balance';
@@ -16,11 +17,13 @@ import {
   applyInteraction,
   createDogs,
   DOG_INFO,
+  dogsInScene,
   nearestDog,
   updateDogs,
   willingness,
 } from './dogs-ai';
 import { applyDelta, clampNeed, decayNeeds, isNight, updateHappiness } from './needs';
+import { nextScene } from './scene-access';
 import {
   addScore,
   exemplaryProgress,
@@ -29,6 +32,7 @@ import {
   playOutcome,
   playPoints,
   sleepPoints,
+  snackHungerGain,
   walkPoints,
   waterPoints,
   zeroPenalty,
@@ -79,12 +83,22 @@ export function createInitialState(seed = 12345): GameState {
       naps: perHuman(),
       licks: perHuman(),
       careActions: perHuman(),
-      dogsMet: { toby: false, luna: false, coco: false },
+      dogsMet: {
+        toby: false,
+        luna: false,
+        coco: false,
+        coral: false,
+        marea: false,
+        copito: false,
+        canela: false,
+      },
       socials: 0,
       exemplary: 0,
     },
     milestones: [],
     rngSeed: seed,
+    snackFoodToday: 0,
+    snackDay: 0,
   };
 }
 
@@ -218,6 +232,12 @@ export function step(state: GameState, dt: number, input: StepInput): Result {
     dayPhase: (state.dayPhase + dt / DAY_LENGTH_SECONDS) % 1,
   };
 
+  // Los premios se limitan por día de juego: al cambiar de día se reinicia el cupo.
+  const dayIndex = Math.floor(next.elapsed / DAY_LENGTH_SECONDS);
+  if (dayIndex !== next.snackDay) {
+    next = { ...next, snackDay: dayIndex, snackFoodToday: 0 };
+  }
+
   let needs = decayNeeds(next.needs, dt, night, next.pan.activity);
   if (next.pan.activity === 'sleeping' && next.pan.activityTotal > 0) {
     needs = {
@@ -248,7 +268,7 @@ export function step(state: GameState, dt: number, input: StepInput): Result {
 
   const moved = updateDogs(next.dogs, dt, next.rngSeed, next.pan.x);
   next = { ...next, dogs: moved.dogs, rngSeed: moved.seed };
-  if (next.scene === 'park' && pan.activity === 'socializing' && pan.partner) {
+  if (next.scene !== 'house' && pan.activity === 'socializing' && pan.partner) {
     const partner = next.dogs.find((d) => d.id === pan.partner);
     if (partner) {
       pan = {
@@ -299,9 +319,12 @@ function wake(state: GameState, events: GameEvent[]): GameState {
  * en vez de uno «cercano» a la posición de Pan dentro de la casa.
  */
 function pickPartner(s: GameState, kind: SocialKind): DogState | undefined {
-  if (s.scene === 'park') return nearestDog(s.dogs, s.pan.x, s.pan.y);
-  const willing = s.dogs.filter((d) => willingness(d, kind, s.needs).ok);
-  return willing.find((d) => d.socialReady <= 0) ?? willing[0] ?? s.dogs[0];
+  // En casa no se ven perros, pero la tecla 6 permite saludar a la manada del
+  // parque (lleva a Pan allí). En el resto de escenarios, el perro más cercano.
+  const pool = dogsInScene(s.dogs, s.scene === 'house' ? 'park' : s.scene);
+  if (s.scene !== 'house') return nearestDog(pool, s.pan.x, s.pan.y);
+  const willing = pool.filter((d) => willingness(d, kind, s.needs).ok);
+  return willing.find((d) => d.socialReady <= 0) ?? willing[0] ?? pool[0];
 }
 
 /** Aplica una acción del jugador. */
@@ -430,17 +453,18 @@ export function act(state: GameState, action: Action): Result {
       break;
     }
     case 'social': {
+      // En casa no hay perros visibles: socializar apunta a la manada del parque
+      // (lleva a Pan allí). En otros escenarios, solo a los perros presentes.
+      const pool = dogsInScene(s.dogs, s.scene === 'house' ? 'park' : s.scene);
       const dog =
-        action.dog === 'nearest'
-          ? pickPartner(s, action.kind)
-          : s.dogs.find((d) => d.id === action.dog);
+        action.dog === 'nearest' ? pickPartner(s, action.kind) : pool.find((d) => d.id === action.dog);
       if (!dog) break;
       const w = willingness(dog, action.kind, s.needs);
       if (!w.ok) {
         events.push({ type: 'tip', text: w.tip }, { type: 'sound', name: 'soft-no' });
         break;
       }
-      s = { ...s, scene: 'park' };
+      s = { ...s, scene: s.scene === 'house' ? 'park' : s.scene };
       const earnsPoints = dog.socialReady <= 0;
       const effect =
         action.kind === 'greet'
@@ -482,13 +506,37 @@ export function act(state: GameState, action: Action): Result {
       events.push({ type: 'sound', name: 'bark' });
       break;
     }
-    case 'travel': {
-      const scene = s.scene === 'house' ? 'park' : 'house';
-      s = { ...s, scene, pan: { ...s.pan, x: WORLD.homeSpot.x, y: WORLD.homeSpot.y } };
+    case 'snack': {
+      // Un premio da puntos, pero nunca supera el 10 % de la comida diaria de Pan.
+      const gain = snackHungerGain(s.snackFoodToday);
+      if (gain <= 0) {
+        events.push({
+          type: 'tip',
+          text: 'Pan ya recibió suficientes premios hoy. Los premios no deben reemplazar su comida: cuida su dieta.',
+        });
+        break;
+      }
+      s = {
+        ...s,
+        needs: applyDelta(s.needs, { hunger: gain, happiness: EFFECTS.snack.happiness }),
+        snackFoodToday: s.snackFoodToday + gain,
+      };
+      s = withPoints(s, events, POINTS.snack, 'Premio bien merecido');
       events.push({
         type: 'info',
-        text: scene === 'park' ? 'Llegaron al parque.' : 'De vuelta en casa.',
+        text: 'Un premio pequeño por portarse bien. Los premios son un gusto, no su comida.',
       });
+      break;
+    }
+    case 'travel': {
+      const scene = nextScene(s.scene, s.score);
+      if (scene === s.scene) {
+        events.push({ type: 'tip', text: 'No hay otro escenario desbloqueado todavía. ¡Sigue cuidando a Pan!' });
+        break;
+      }
+      s = { ...s, scene, pan: { ...s.pan, x: WORLD.homeSpot.x, y: WORLD.homeSpot.y } };
+      const name = SCENES[scene].label;
+      events.push({ type: 'info', text: `Llegaron a ${name.toLowerCase()}.` });
       break;
     }
   }
