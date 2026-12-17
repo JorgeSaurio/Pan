@@ -54,20 +54,27 @@ E2E: si Playwright se actualiza, `npx playwright install chromium firefox webkit
 - E2E con firefox a veces falla por `NS_ERROR_CONNECTION_REFUSED` (flake de arranque del webServer) → re-ejecutar en aislado antes de asumir bug real.
 
 ## Estado al cierre (2026-12-17)
-- `develop` = `main` funcionalmente al día. **Cero PRs e issues abiertos.** Solo ramas `main` y `develop`.
-- Todo lo de la sesión mergeado: #7 (CI dedup), #10 (headers), #11 (presenter), #13→#20 (data-driven + GameController), #14 (deps), #15 (PWA), #8 (spike TS7, cerrado).
-- Pendiente / próximos pasos posibles: subir TS7 cuando typescript-eslint lo soporte; migrar hosting para activar `_headers`; mejoras de contenido/juego según pida el usuario.
+- `develop` al día con esta sesión; `main` todavía sin estos cambios (pendiente de promoción con aprobación). **Cero PRs e issues abiertos.** Solo ramas `main` y `develop`.
+- Sesión previa mergeada: #7 (CI dedup), #10 (headers), #11 (presenter), #13→#20 (data-driven + GameController), #14 (deps), #15 (PWA), #8 (spike TS7).
+- Esta sesión: #27/#28 (PR #34), #30/#31/#32 (PR #35), #29 (PR #36) → todo en `develop`.
+- Pendiente: promover `develop → main` cuando el usuario lo pida (dispara Deploy a Pages); subir TS7 cuando typescript-eslint lo soporte; migrar hosting para `_headers`.
 
-## Backlog para mañana (2026-12-18)
-Interacciones con mouse + ajustes de UI/HUD. **Ya creadas como issues reales de GitHub** — mañana solo hay que ejecutarlas (una rama/PR por issue, o agrupando 5/6/7 por ser el mismo rediseño de layout).
 
-| # (usuario) | Issue | Tema |
+## Sesión 2026-12-17 (interacciones mouse + HUD) — HECHO
+Las 6 tareas se implementaron y mergearon a `develop` (issues #27–#32 cerradas):
+
+| Issue | PR | Qué |
 |---|---|---|
-| 1 | **#27** | Click en perrito → ladrido controlado (máx 4 seguidos/cooldown, no forzable) |
-| 3 | **#28** | Click en cama/agua/comida → dispara dormir/beber/comer |
-| 4 | **#29** | Necesidades de pipí/popó con aviso/alerta (toca `NEED_KEYS`, HUD, save+migración) |
-| 5 | **#30** | Avisos como toast a la izquierda; al desaparecer se archivan en log inferior |
-| 6 | **#31** | Igualar ancho de la barra de necesidades al canvas |
-| 7 | **#32** | Botones de acción más pequeños, justo bajo el canvas + barra |
+| **#27** | #34 | Click en perrito → ladrido **controlado** (máx 4 seguidos, pausa entre ladridos, descanso; no forzable, respeta energía) |
+| **#28** | #34 | Click en cama/agua/comida → `sleep`/`water`/`feed` (hit-testing en casa) |
+| **#29** | #36 | Necesidades **pipí/popó** (`bladder`/`bowels`) + acción `relieve` (tecla 9/botón) + aviso al bajar |
+| **#30** | #35 | Avisos como **toast a la izquierda**; al desvanecerse se archivan en `#log` inferior |
+| **#31** | #35 | Barra de necesidades del **mismo ancho** que el canvas |
+| **#32** | #35 | Botones de acción **más compactos** (≥44px) bajo canvas + barra |
 
-Notas de implementación: el click sobre perrito/cama/agua/comida requiere **hit-testing** sobre el canvas (objeto→coordenadas; ya existen `HOUSE_SPOTS` y las posiciones de perros). Los ladridos controlados deben vivir como estado (contador/cooldown por perro) y respetar las reglas de `entities.ts`. Coordinar #30/#31/#32 como un mismo rediseño de layout del HUD. Verificar E2E (hay asserts de `#dogs-panel`, `#travel-label`, `#log`). Cada issue tiene checklist de criterios de aceptación.
+**Nuevo:** `src/app/hit-test.ts` (hit-testing puro: perro→`bark`, objeto de casa→acción). Click en canvas en `main.ts` (`onCanvasClick`).
+**Ladrido:** `BARK` en `config/balance.ts` + `bark()` en `core/dogs-ai.ts`; estado por perro `barksInRow/barkCooldown/barkIdle` (defaults en save).
+**Necesidades fisiológicas:** alto = cómoda; decay en `step`; `relieve` (+8 pts si a tiempo); `MAIN_NEED_KEYS` para que felicidad/bono ejemplar no se inflen; save con defaults + migración.
+**HUD:** `.stage` = canvas + `.needs-bar` + `.actions` (mismo ancho); `.hud` lateral solo "Quién cuida"; `.toasts` fijo a la izquierda.
+
+Tests al cierre: **137 unit**, **81 E2E** (3 motores, axe OK), cobertura ≥85% en core+persistence.
