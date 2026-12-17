@@ -1,16 +1,15 @@
 import './styles.css';
-import { buildSessionSummary, pickCareTip, totalLicks } from './app/presenter';
+import { GameController } from './app/controller';
+import { pickCareTip, totalLicks } from './app/presenter';
 import { AudioEngine } from './audio/audio';
-import { AUTOSAVE_SECONDS, MAX_DELTA_SECONDS, SPEED_MULTIPLIER } from './config/balance';
 import { milestoneTitle } from './core/album';
-import { bondLevel } from './core/bond';
 import { HUMANS } from './core/content';
 import { newSeed } from './core/rng';
-import { act, createInitialState, step } from './core/state';
-import { type Action, type GameEvent, type GameState } from './core/types';
+import { createInitialState } from './core/state';
+import type { GameState } from './core/types';
 import { Keyboard, type Command } from './input/keyboard';
 import { defaultOptions, loadOptions, saveOptions, type Options } from './persistence/options';
-import { loadGame, saveGame, type KeyValueStore } from './persistence/save';
+import { loadGame, type KeyValueStore } from './persistence/save';
 import { drawPan } from './render/pan-sprite';
 import { Renderer } from './render/renderer';
 import { byId, el } from './ui/dom';
@@ -46,27 +45,22 @@ const audio = new AudioEngine();
 const SCREENS = ['screen-start', 'screen-instructions', 'screen-game', 'screen-summary'] as const;
 type ScreenId = (typeof SCREENS)[number];
 
-let state: GameState | null = null;
-let paused = false;
-let inGame = false;
-let lastFrame = 0;
-let animTime = 0;
-let autosaveTimer = 0;
-let heartTimer = 0;
-let session = {
-  startScore: 0,
-  startLicks: 0,
-  startMilestones: [] as string[],
-  seed: 0,
-};
-
 const canvas = byId<HTMLCanvasElement>('game-canvas');
 const renderer = new Renderer(canvas);
-const hud = new Hud((a) => dispatch(a));
+const hud = new Hud((a) => controller.dispatch(a));
 const keyboard = new Keyboard(onCommand);
 const pauseDialog = byId<HTMLDialogElement>('dialog-pause');
 const optionsDialog = byId<HTMLDialogElement>('dialog-options');
 const albumDialog = byId<HTMLDialogElement>('dialog-album');
+
+const controller = new GameController({
+  store,
+  hud,
+  renderer,
+  audio,
+  getInput: () => keyboard.movement(),
+  getSpeed: () => options.speed,
+});
 
 function showScreen(id: ScreenId): void {
   for (const s of SCREENS) byId(s).hidden = s !== id;
@@ -84,69 +78,7 @@ function applyOptions(): void {
   saveOptions(store, options);
 }
 
-let saveWarned = false;
-/** Guardado síncrono: alcanza a escribirse aunque la página se esté cerrando. */
-function persist(): void {
-  if (!state) return;
-  if (!saveGame(store, state) && !saveWarned) {
-    saveWarned = true;
-    hud.saveWarning();
-    hud.flush();
-  }
-}
-
-/* ---------- Eventos del núcleo → presentación ---------- */
-
-function handleEvents(events: GameEvent[]): void {
-  if (!state) return;
-  const anchor = renderer.panAnchor(state);
-  for (const e of events) {
-    switch (e.type) {
-      case 'points':
-        hud.message(
-          `${e.reason}: ${e.delta > 0 ? '+' : ''}${e.delta} puntos`,
-          e.delta > 0 ? 'points-up' : 'points-down',
-        );
-        renderer.effects.text(
-          anchor.x,
-          anchor.y,
-          `${e.delta > 0 ? '+' : ''}${e.delta}`,
-          e.delta > 0 ? '#ffd23f' : '#ff8a80',
-        );
-        break;
-      case 'tip':
-        hud.message(e.text, 'tip');
-        break;
-      case 'info':
-        hud.message(e.text);
-        break;
-      case 'lick':
-        renderer.effects.hearts(anchor.x, anchor.y + 20, 5);
-        hud.message(`¡Pan le dio un lengüetazo de cariño a ${HUMANS[e.human].name}! 💕`);
-        break;
-      case 'milestone':
-        hud.message(`Nuevo hito en el Álbum de cariño: ${milestoneTitle(e.id)}`);
-        break;
-      case 'sound':
-        audio.play(e.name);
-        break;
-    }
-  }
-}
-
-function dispatch(action: Action): void {
-  if (!state || paused) return;
-  try {
-    audio.unlock();
-    const r = act(state, action);
-    state = r.state;
-    handleEvents(r.events);
-    hud.update(state);
-    hud.flush();
-  } catch (err) {
-    reportFatal(err);
-  }
-}
+/* ---------- Acciones y comandos ---------- */
 
 function onCommand(c: Command): void {
   if (c.kind === 'pause') pause();
@@ -156,24 +88,15 @@ function onCommand(c: Command): void {
     applyOptions();
     hud.message(options.muted ? 'Sonido silenciado.' : 'Sonido activado.');
     hud.flush();
-  } else dispatch(c.action);
+  } else controller.dispatch(c.action);
 }
 
 /* ---------- Bucle principal ---------- */
 
-/** Evita que un fallo persistente inunde la consola o el registro con mensajes repetidos. */
-let fatalReported = false;
-
-/**
- * Un error inesperado en el bucle o en un manejador no debe congelar el juego en silencio.
- * Guarda el último estado bueno, informa al jugador y (en el bucle) detiene la simulación
- * en lugar de reintentar cada frame.
- */
+/** Red de seguridad: si un frame falla, informa una vez y detiene el bucle. */
 function reportFatal(err: unknown): void {
   if (typeof console !== 'undefined') console.error('[Pan] Error inesperado:', err);
-  if (fatalReported) return;
-  fatalReported = true;
-  persist();
+  controller.persist();
   hud.message(
     'Ocurrió un problema inesperado. Tu progreso quedó guardado: recarga la página para continuar.',
     'tip',
@@ -182,57 +105,23 @@ function reportFatal(err: unknown): void {
 }
 
 function frame(now: number): void {
-  if (!inGame || !state) return;
+  if (!controller.isInGame) return;
   try {
-    const realDt = Math.min(MAX_DELTA_SECONDS, Math.max(0, (now - lastFrame) / 1000));
-    lastFrame = now;
+    const info = controller.tick(now);
+    if (!info) return; // error fatal: el controlador ya informó; no reintentar
     const view = { reducedMotion: options.reducedMotion, highContrast: options.highContrast };
-    const dt = paused ? 0 : realDt * SPEED_MULTIPLIER[options.speed];
-    if (!paused) {
-      animTime += realDt;
-      const r = step(state, dt, keyboard.movement());
-      state = r.state;
-      handleEvents(r.events);
-      hud.update(state);
-      hud.flush();
-      autosaveTimer += dt;
-      if (autosaveTimer >= AUTOSAVE_SECONDS) {
-        autosaveTimer = 0;
-        persist();
-      }
-      heartTimer += dt;
-      if (
-        heartTimer > 4 &&
-        state.pan.activity === 'idle' &&
-        bondLevel(state.bonds[state.activeHuman]) >= 3
-      ) {
-        heartTimer = 0;
-        const a = renderer.panAnchor(state);
-        renderer.effects.hearts(a.x, a.y, 2);
-      }
-    }
-    renderer.draw(state, animTime, dt, view);
+    renderer.draw(info.state, info.animTime, info.drawDt, view);
     requestAnimationFrame(frame);
   } catch (err) {
-    // Detener el bucle: si un frame falla, repetirlo solo empeoraría la situación.
     reportFatal(err);
   }
 }
 
+/* ---------- Ciclo de partida ---------- */
+
 function startGame(initial: GameState): void {
-  state = initial;
-  session = {
-    startScore: initial.score,
-    startLicks: totalLicks(initial),
-    startMilestones: [...initial.milestones],
-    seed: initial.rngSeed,
-  };
-  paused = false;
-  inGame = true;
-  autosaveTimer = 0;
-  renderer.reset();
-  hud.clearLog();
-  hud.update(state);
+  controller.start(initial);
+  hud.update(initial);
   showScreen('screen-game');
   keyboard.enabled = true;
   audio.unlock();
@@ -241,30 +130,47 @@ function startGame(initial: GameState): void {
   const h = HUMANS[initial.activeHuman];
   hud.message(`¡Hola! Hoy cuida ${h.name}. «${h.lines[0] ?? ''}»`);
   hud.flush();
-  lastFrame = performance.now();
   requestAnimationFrame(frame);
 }
 
 function pause(): void {
-  if (!inGame || paused) return;
-  paused = true;
+  if (!controller.isInGame || controller.isPaused) return;
+  controller.pause();
   keyboard.reset();
   audio.stopMusic();
-  persist();
   if (!pauseDialog.open) pauseDialog.showModal();
 }
 
 function resume(): void {
   if (pauseDialog.open) pauseDialog.close();
-  paused = false;
-  lastFrame = performance.now();
+  controller.resume();
   audio.startMusic();
   canvas.focus();
 }
 
+function endSession(): void {
+  const summary = controller.endSession();
+  if (!summary) return;
+  keyboard.enabled = false;
+  audio.stopMusic();
+  if (pauseDialog.open) pauseDialog.close();
+  byId('sum-points').textContent = String(summary.pointsThisSession);
+  byId('sum-total').textContent = String(summary.totalScore);
+  byId('sum-licks').textContent = String(summary.licksThisSession);
+  byId('sum-milestones').replaceChildren(
+    ...(summary.newMilestones.length > 0
+      ? summary.newMilestones.map((m) => el('li', { text: milestoneTitle(m) }))
+      : [el('li', { text: 'Esta vez no hubo hitos nuevos. ¡Pan te quiere igual!' })]),
+  );
+  const state = controller.currentState;
+  byId('sum-tip').textContent = state ? pickCareTip(controller.sessionSeed, state.elapsed) : '';
+  showScreen('screen-summary');
+}
+
 /** Genera la foto enmarcada y la muestra en vista previa antes de descargar. */
 function takePhoto(): void {
-  if (!state || !inGame) return;
+  const state = controller.currentState;
+  if (!state || !controller.isInGame) return;
   const dataUrl = renderPhoto(canvas, state, { highContrast: options.highContrast });
   const stamp = new Date().toISOString().slice(0, 10);
   showPreview({
@@ -277,6 +183,7 @@ function takePhoto(): void {
 
 /** Genera el certificado y lo muestra en vista previa antes de descargar. */
 function downloadDiploma(): void {
+  const state = controller.currentState;
   if (!state) return;
   const dataUrl = renderDiploma(state, {
     highContrast: options.highContrast,
@@ -290,26 +197,6 @@ function downloadDiploma(): void {
     dataUrl,
     filename: `diploma-pan-${stamp}.png`,
   });
-}
-
-function endSession(): void {
-  if (!state) return;
-  persist();
-  inGame = false;
-  keyboard.enabled = false;
-  audio.stopMusic();
-  if (pauseDialog.open) pauseDialog.close();
-  const summary = buildSessionSummary(state, session);
-  byId('sum-points').textContent = String(summary.pointsThisSession);
-  byId('sum-total').textContent = String(summary.totalScore);
-  byId('sum-licks').textContent = String(summary.licksThisSession);
-  byId('sum-milestones').replaceChildren(
-    ...(summary.newMilestones.length > 0
-      ? summary.newMilestones.map((m) => el('li', { text: milestoneTitle(m) }))
-      : [el('li', { text: 'Esta vez no hubo hitos nuevos. ¡Pan te quiere igual!' })]),
-  );
-  byId('sum-tip').textContent = pickCareTip(session.seed, state.elapsed);
-  showScreen('screen-summary');
 }
 
 /* ---------- Pantalla de inicio con Pan animada ---------- */
@@ -425,6 +312,7 @@ function init(): void {
     byId<HTMLDialogElement>('dialog-preview').close(),
   );
   byId('btn-album').addEventListener('click', () => {
+    const state = controller.currentState;
     if (!state) return;
     hud.renderAlbum(state);
     pause();
@@ -439,9 +327,10 @@ function init(): void {
     if (document.hidden) pause();
   });
   window.addEventListener('resize', () => renderer.resize());
-  window.addEventListener('pagehide', () => void persist());
+  window.addEventListener('pagehide', () => controller.persist());
 
   showScreen('screen-start');
 }
 
 init();
+

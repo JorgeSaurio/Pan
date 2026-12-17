@@ -1,38 +1,23 @@
-import { DOGS, THRESHOLDS, WORLD } from '../config/balance';
+import { DOGS, WORLD } from '../config/balance';
+import { DOG_ENTITIES, dogWillingness } from '../config/entities';
+import { DOG_IDS, type DogId, type SocialKind } from '../config/ids';
 import { nextRandom } from './rng';
-import { DOGS_BY_SCENE, type DogId, type DogState, type Needs, type Scene, type SocialKind } from './types';
+import { DOGS_BY_SCENE, type DogState, type Needs, type Scene } from './types';
 
-export const DOG_INFO: Record<DogId, { name: string; trait: string }> = {
-  toby: { name: 'Toby', trait: 'juguetón' },
-  luna: { name: 'Luna', trait: 'tímida' },
-  coco: { name: 'Coco', trait: 'mayor y tranquilo' },
-  coral: { name: 'Coral', trait: 'amante del agua' },
-  marea: { name: 'Marea', trait: 'serena y mayor' },
-  copito: { name: 'Copito', trait: 'pequeño y travieso' },
-  canela: { name: 'Canela', trait: 'dulce y sociable' },
-};
-
-/** Posición inicial de cada perrito en su escenario (solo se ve el del escenario actual). */
-const DOG_SPAWN: Record<DogId, { x: number; y: number; energy: number }> = {
-  toby: { x: 200, y: 430, energy: 100 },
-  luna: { x: 820, y: 370, energy: 100 },
-  coco: { x: 650, y: 470, energy: 70 },
-  coral: { x: 300, y: 450, energy: 100 },
-  marea: { x: 700, y: 460, energy: 75 },
-  copito: { x: 250, y: 450, energy: 100 },
-  canela: { x: 640, y: 430, energy: 95 },
-};
+export const DOG_INFO = Object.fromEntries(
+  DOG_IDS.map((id) => [id, { name: DOG_ENTITIES[id].name, trait: DOG_ENTITIES[id].trait }]),
+) as Record<DogId, { name: string; trait: string }>;
 
 export function createDogs(): DogState[] {
-  return (Object.keys(DOG_SPAWN) as DogId[]).map((id) => {
-    const s = DOG_SPAWN[id];
+  return (Object.keys(DOG_ENTITIES) as DogId[]).map((id) => {
+    const { spawn } = DOG_ENTITIES[id];
     return {
       id,
-      x: s.x,
-      y: s.y,
-      targetX: s.x,
-      targetY: s.y,
-      energy: s.energy,
+      x: spawn.x,
+      y: spawn.y,
+      targetX: spawn.x,
+      targetY: spawn.y,
+      energy: spawn.energy,
       cooldown: 0,
       trust: 0,
       socialReady: 0,
@@ -55,83 +40,17 @@ export type Willingness = { ok: true } | { ok: false; tip: string };
 
 /** Decide si un perrito acepta la interacción. Nunca se fuerza: si no quiere, se explica por qué. */
 export function willingness(dog: DogState, kind: SocialKind, panNeeds: Needs): Willingness {
-  const name = DOG_INFO[dog.id].name;
-  if (dog.cooldown > 0) {
-    return { ok: false, tip: `${name} acaba de jugar. Los perros también necesitan pausas.` };
-  }
-  if (kind !== 'greet' && panNeeds.rest < THRESHOLDS.exhaustedBelow) {
-    return { ok: false, tip: 'Pan está agotada. Mejor que descanse antes de jugar.' };
-  }
-  switch (dog.id) {
-    case 'toby':
-      if (dog.energy < DOGS.toby.minEnergy) {
-        return {
-          ok: false,
-          tip: 'Toby está cansado. Hasta el perro más juguetón necesita descansar.',
-        };
-      }
-      return { ok: true };
-    case 'luna':
-      if (kind === 'play' && dog.trust < DOGS.luna.trustForPlay) {
-        return {
-          ok: false,
-          tip: 'Luna es tímida. Primero salúdala con calma varias veces para que tome confianza.',
-        };
-      }
-      if (kind === 'run' && dog.trust < DOGS.luna.trustForRun) {
-        return {
-          ok: false,
-          tip: 'Luna todavía no se siente segura para correr. Respeta su ritmo.',
-        };
-      }
-      return { ok: true };
-    case 'coco':
-      if (kind === 'run') {
-        return {
-          ok: false,
-          tip: 'Coco es mayor: prefiere paseos tranquilos. Correr podría dolerle las articulaciones.',
-        };
-      }
-      if (kind === 'play' && dog.energy < DOGS.coco.minEnergyPlay) {
-        return { ok: false, tip: 'Coco quiere descansar. Un saludo suave le basta por ahora.' };
-      }
-      if (dog.energy < DOGS.coco.minEnergyGreet) {
-        return { ok: false, tip: 'Coco está durmiendo la siesta. Déjalo descansar.' };
-      }
-      return { ok: true };
-    case 'coral':
-      if (dog.energy < DOGS.coral.minEnergy) {
-        return { ok: false, tip: 'Coral está nadando en el mar. Espera a que vuelva a la arena.' };
-      }
-      return { ok: true };
-    case 'marea':
-      if (kind === 'run') {
-        return {
-          ok: false,
-          tip: 'Marea es mayorita: corre con calma por la orilla, no carreras.',
-        };
-      }
-      if (kind === 'play' && dog.energy < DOGS.marea.minEnergyPlay) {
-        return { ok: false, tip: 'Marea prefiere descansar un rato a la orilla antes de jugar.' };
-      }
-      return { ok: true };
-    case 'copito':
-      if (kind === 'run' && dog.energy < DOGS.copito.minEnergyRun) {
-        return { ok: false, tip: 'Copito es pequeño y ya está agotado de tanto correr.' };
-      }
-      return { ok: true };
-    case 'canela':
-      if (dog.cooldown > 0) {
-        return { ok: false, tip: 'Canela ya jugó hace un momento: le gusta un respiro entre juegos.' };
-      }
-      return { ok: true };
-  }
+  return dogWillingness(dog, kind, panNeeds.rest);
 }
 
 export function applyInteraction(dog: DogState, kind: SocialKind): DogState {
+  const rules = DOG_ENTITIES[dog.id].rules;
   const trust =
-    dog.id === 'luna'
-      ? Math.min(DOGS.luna.trustMax, dog.trust + (kind === 'greet' ? 1 : 0.5))
+    rules.trustMax !== undefined
+      ? Math.min(
+          rules.trustMax,
+          dog.trust + (kind === 'greet' ? (rules.trustGainGreet ?? 0) : (rules.trustGainPerAction ?? 0)),
+        )
       : dog.trust;
   return {
     ...dog,
@@ -155,13 +74,10 @@ export function nearestDog(dogs: readonly DogState[], x: number, y: number): Dog
 }
 
 function speedFor(dog: DogState): number {
-  if (dog.id === 'coco' || dog.id === 'marea') return WORLD.dogSpeed * 0.5;
-  if (dog.id === 'toby') return WORLD.dogSpeed * 1.4;
-  if (dog.id === 'copito') return WORLD.dogSpeed * 1.2;
-  return WORLD.dogSpeed;
+  return WORLD.dogSpeed * DOG_ENTITIES[dog.id].speedFactor;
 }
 
-/** Movimiento simple de deambular. Luna se mantiene a distancia hasta que confía. */
+/** Movimiento simple de deambular. Los perritos con `keepsDistanceUntilTrust` se alejan hasta confiar. */
 export function updateDogs(
   dogs: readonly DogState[],
   dt: number,
@@ -170,6 +86,7 @@ export function updateDogs(
 ): { dogs: DogState[]; seed: number } {
   let s = seed;
   const next = dogs.map((dog) => {
+    const rules = DOG_ENTITIES[dog.id].rules;
     let { targetX, targetY } = dog;
     const dist = Math.hypot(targetX - dog.x, targetY - dog.y);
     if (dist < 4) {
@@ -179,7 +96,11 @@ export function updateDogs(
       [r2, s] = nextRandom(s);
       targetX = WORLD.dogMinX + r1 * (WORLD.dogMaxX - WORLD.dogMinX);
       targetY = WORLD.groundTop + 20 + r2 * (WORLD.groundBottom - WORLD.groundTop - 20);
-      if (dog.id === 'luna' && dog.trust < DOGS.luna.trustForPlay) {
+      if (
+        rules.keepsDistanceUntilTrust &&
+        rules.trustForPlay !== undefined &&
+        dog.trust < rules.trustForPlay
+      ) {
         // Mantiene distancia: elige el lado opuesto a Pan.
         targetX = panX < WORLD.width / 2 ? Math.max(targetX, 620) : Math.min(targetX, 340);
       }

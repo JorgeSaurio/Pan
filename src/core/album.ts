@@ -1,6 +1,7 @@
 import { DAY_LENGTH_SECONDS } from '../config/balance';
+import { DOG_ENTITIES } from '../config/entities';
 import { HUMANS } from './content';
-import { DOG_IDS, HUMAN_IDS, type GameState, type HumanId } from './types';
+import { DOG_IDS, HUMAN_IDS, type DogId, type GameState, type HumanId } from './types';
 
 export type MilestoneCategory = 'cuidado' | 'vinculo' | 'social' | 'maestria' | 'constancia';
 
@@ -45,7 +46,11 @@ function counted(
   return { id, title, category, target, progress: get, check: (s) => get(s) >= target };
 }
 
-const lunaTrust = (s: GameState): number => s.dogs.find((d) => d.id === 'luna')?.trust ?? 0;
+/** Al primer perrito que usa mecánica de confianza (hoy Luna) se le asocian estos hitos. */
+const trustDogId =
+  DOG_IDS.find((id) => DOG_ENTITIES[id].rules.trustMax !== undefined) ?? (DOG_IDS[0] as DogId);
+const trustDogName = DOG_ENTITIES[trustDogId].name;
+const dogTrust = (s: GameState): number => s.dogs.find((d) => d.id === trustDogId)?.trust ?? 0;
 const minBond = (s: GameState): number => Math.min(...HUMAN_IDS.map((h) => s.bonds[h]));
 const maxBond = (s: GameState): number => Math.max(...HUMAN_IDS.map((h) => s.bonds[h]));
 
@@ -80,8 +85,8 @@ export const MILESTONES: readonly Milestone[] = [
     progress: (s) => DOG_IDS.filter((d) => s.stats.dogsMet[d]).length,
     check: (s) => DOG_IDS.every((d) => s.stats.dogsMet[d]),
   },
-  counted('luna-trust', 'Luna ya confía en Pan', 'social', 4, lunaTrust),
-  counted('luna-trust-max', 'Luna confía del todo en Pan', 'social', 10, lunaTrust),
+  counted('luna-trust', `${trustDogName} ya confía en Pan`, 'social', 4, dogTrust),
+  counted('luna-trust-max', `${trustDogName} confía del todo en Pan`, 'social', 10, dogTrust),
   counted('socials-25', '25 encuentros con la manada', 'social', 25, (s) => s.stats.socials),
   counted('socials-50', '50 encuentros con la manada', 'social', 50, (s) => s.stats.socials),
   counted('socials-100', '100 encuentros con la manada', 'social', 100, (s) => s.stats.socials),

@@ -161,8 +161,9 @@ export const WORLD = {
   homeSpot: { x: 480, y: 420 },
 } as const;
 
-/** Otros perritos. */
-export const DOGS = {  energyMax: 100,
+/** Otros perritos: ajustes compartidos. Las reglas por perrito viven en config/entities. */
+export const DOGS = {
+  energyMax: 100,
   energyRecoveryPerSecond: 2,
   cooldownSeconds: 4,
   /** Socializar con un mismo perrito da puntos como máximo una vez en este lapso. */
@@ -170,12 +171,6 @@ export const DOGS = {  energyMax: 100,
   /** Distancia a la que Pan se ubica junto al perrito. */
   partnerGap: 50,
   cost: { greet: 5, play: 20, run: 30 },
-  toby: { minEnergy: 20 },
-  luna: { trustForPlay: 2, trustForRun: 4, trustMax: 10 },
-  coco: { minEnergyGreet: 15, minEnergyPlay: 50 },
-  coral: { minEnergy: 20 },
-  marea: { minEnergyPlay: 40 },
-  copito: { minEnergyRun: 30 },
 } as const;
 
 /**
