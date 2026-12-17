@@ -431,6 +431,21 @@ function init(): void {
   window.addEventListener('pagehide', () => void persist());
 
   showScreen('screen-start');
+
+  registerServiceWorker();
+}
+
+/**
+ * Registra el service worker (solo en producción: en dev no existe `sw.js` y el HMR
+ * de Vite no debe quedar interceptado por la caché). Si falla, el juego sigue online.
+ */
+function registerServiceWorker(): void {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch((err) => {
+      console.warn('[Pan] No se pudo registrar el service worker:', err);
+    });
+  });
 }
 
 init();
