@@ -5,9 +5,23 @@ import type { DogId, HumanId, SocialKind } from '../config/ids';
 export { DOG_IDS, HUMAN_IDS, SOCIAL_KINDS } from '../config/ids';
 export type { DogId, HumanId, SocialKind } from '../config/ids';
 
-export const NEED_KEYS = ['hunger', 'thirst', 'walk', 'exercise', 'rest', 'happiness'] as const;
+export const NEED_KEYS = [
+  'hunger',
+  'thirst',
+  'walk',
+  'exercise',
+  'rest',
+  'happiness',
+  'bladder',
+  'bowels',
+] as const;
 export type NeedKey = (typeof NEED_KEYS)[number];
 export type Needs = Record<NeedKey, number>;
+
+/** Necesidades fisiológicas que se alivian con la acción `relieve`. */
+export const RELIEF_KEYS = ['bladder', 'bowels'] as const;
+/** Necesidades "básicas" cuyo promedio alimenta la felicidad y el bono ejemplar. */
+export const MAIN_NEED_KEYS = ['hunger', 'thirst', 'walk', 'exercise', 'rest'] as const;
 
 /** Objeto con un valor por persona; centraliza la forma { sofia, tomas, rosa }. */
 export function zeroPerHuman(): Record<HumanId, number> {
@@ -46,6 +60,7 @@ export type Mood =
   | 'cansada'
   | 'con sueño'
   | 'durmiendo'
+  | 'incómoda'
   | 'triste';
 
 export interface PanState {
@@ -128,7 +143,8 @@ export type Action =
   | { type: 'bark'; dog: DogId }
   | { type: 'switchHuman'; human?: HumanId }
   | { type: 'snack' }
-  | { type: 'travel' };
+  | { type: 'travel' }
+  | { type: 'relieve' };
 
 export type GameEvent =
   | { type: 'points'; delta: number; reason: string }

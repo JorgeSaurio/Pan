@@ -203,6 +203,15 @@ test.describe('Pan y su manada', () => {
     expect(Math.abs(canvas - actions)).toBeLessThanOrEqual(1);
   });
 
+  test('las necesidades incluyen pipí y popó, y se pueden aliviar', async ({ page }) => {
+    await newGame(page);
+    await expect(page.locator('#needs')).toContainText('Pipí');
+    await expect(page.locator('#needs')).toContainText('Popó');
+    // Acción por botón accesible (mismo camino que la tecla 9).
+    await page.getByRole('button', { name: /Pipí\/Popó/ }).click();
+    await expect(page.locator('#toasts .toast').first()).toBeVisible();
+  });
+
   test('descargar diploma desde el resumen (con vista previa)', async ({ page }) => {
     await newGame(page);
     await page.keyboard.press('1');

@@ -77,7 +77,7 @@ export function createInitialState(seed = 12345): GameState {
     dogs: createDogs(),
     dayPhase: 0.1,
     elapsed: 0,
-    zeroTimers: { hunger: 0, thirst: 0, walk: 0, exercise: 0, rest: 0 },
+    zeroTimers: { hunger: 0, thirst: 0, walk: 0, exercise: 0, rest: 0, bladder: 0, bowels: 0 },
     exemplaryTimer: 0,
     stats: {
       feeds: perHuman(),
@@ -298,6 +298,17 @@ export function step(state: GameState, dt: number, input: StepInput): Result {
   if (ex.delta > 0) {
     next = { ...next, stats: { ...next.stats, exemplary: next.stats.exemplary + 1 } };
     next = withPoints(next, events, ex.delta, '¡Cuidado ejemplar durante un minuto!');
+  }
+
+  // Aviso/alerta de necesidades fisiológicas: al cruzar el umbral, se avisa una vez.
+  const crossedBladder = state.needs.bladder >= THRESHOLDS.bladderWarnBelow && next.needs.bladder < THRESHOLDS.bladderWarnBelow;
+  const crossedBowels = state.needs.bowels >= THRESHOLDS.bowelsWarnBelow && next.needs.bowels < THRESHOLDS.bowelsWarnBelow;
+  if (crossedBladder || crossedBowels) {
+    events.push({
+      type: 'tip',
+      text: 'Pan necesita hacer sus necesidades. Sácala a pasear o usa «Hacer pipí/popó».',
+    });
+    events.push({ type: 'sound', name: 'soft-no' });
   }
 
   return finalize(next, events);
@@ -559,6 +570,33 @@ export function act(state: GameState, action: Action): Result {
       s = { ...s, scene, pan: { ...s.pan, x: WORLD.homeSpot.x, y: WORLD.homeSpot.y } };
       const name = SCENES[scene].label;
       events.push({ type: 'info', text: `Llegaron a ${name.toLowerCase()}.` });
+      break;
+    }
+    case 'relieve': {
+      // Pan hace pipí y popó. Es cuidado responsable: aliviar a tiempo suma puntos.
+      const n = s.needs;
+      const warning = THRESHOLDS.bladderWarnBelow + 30;
+      if (n.bladder > warning && n.bowels > warning) {
+        events.push({
+          type: 'info',
+          text: 'Pan no necesita hacer sus necesidades ahora. Igual conviene sacarla a pasear seguido.',
+        });
+        break;
+      }
+      const timely =
+        n.bladder < THRESHOLDS.bladderWarnBelow || n.bowels < THRESHOLDS.bowelsWarnBelow;
+      s = { ...s, needs: applyDelta(s.needs, EFFECTS.relieve) };
+      if (timely) {
+        s = withPoints(s, events, POINTS.relieve, 'Pan hizo sus necesidades a tiempo');
+        s = care(s, events, 'comfort', human);
+        events.push({
+          type: 'info',
+          text: 'Pan hizo pipí y popó. Sacarla a tiempo evita accidentes y la mantiene sana.',
+        });
+      } else {
+        events.push({ type: 'info', text: 'Pan hizo sus necesidades. ¡Bien cuidado!' });
+      }
+      events.push({ type: 'sound', name: 'action' });
       break;
     }
   }
