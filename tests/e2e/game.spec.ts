@@ -181,6 +181,28 @@ test.describe('Pan y su manada', () => {
     await expect(page.locator('#log')).toContainText(/ladra|descanso|segundo/i);
   });
 
+  test('los avisos aparecen como toast a la izquierda y se archivan en el log', async ({ page }) => {
+    await newGame(page);
+    await page.keyboard.press('1');
+    // Toast visible a la izquierda…
+    const toast = page.locator('#toasts .toast', { hasText: 'Comida a su hora' });
+    await expect(toast).toBeVisible();
+    // …y el mismo mensaje queda archivado en el log inferior.
+    await expect(page.locator('#log')).toContainText('Comida a su hora');
+  });
+
+  test('la barra de necesidades y los botones tienen el ancho del canvas', async ({ page }) => {
+    await newGame(page);
+    await page.waitForTimeout(200);
+    const width = async (sel: string) =>
+      (await page.locator(sel).boundingBox())?.width ?? 0;
+    const canvas = await width('#game-canvas');
+    const needsBar = await width('.needs-bar');
+    const actions = await width('.actions');
+    expect(Math.abs(canvas - needsBar)).toBeLessThanOrEqual(1);
+    expect(Math.abs(canvas - actions)).toBeLessThanOrEqual(1);
+  });
+
   test('descargar diploma desde el resumen (con vista previa)', async ({ page }) => {
     await newGame(page);
     await page.keyboard.press('1');
