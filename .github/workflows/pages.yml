@@ -5,8 +5,8 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Mínimo privilegio: la suite de calidad (que ejecuta `npm ci`) solo lee; el
-# único job que publica es `deploy`, con permisos de Pages.
+# Mínimo privilegio: la suite de calidad y el build solo leen; el único job que
+# publica es `deploy`, con permisos de Pages.
 permissions:
   contents: read
 
@@ -24,15 +24,13 @@ jobs:
     with:
       browsers: 'chromium'
 
-  deploy:
+  build:
+    # Build y subida del artefacto en un job PROPIO. `actions/deploy-pages` solo ve
+    # los artefactos `github-pages` subidos por un job anterior (no por el suyo mismo).
     needs: quality
     runs-on: ubuntu-latest
     permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -44,5 +42,16 @@ jobs:
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
