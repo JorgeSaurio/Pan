@@ -45,7 +45,11 @@ npm audit
 | `P` / `Esc` | Pause |
 | `M` | Mute |
 
-Every action also has a large on-screen button (at least 44 px) for mouse and touch. **Tomar foto** (top-right) downloads a framed PNG of the current scene; at the end of a session, **Descargar diploma** produces a printable "Certificado de Cuidador Responsable". Nothing is uploaded.
+Every action also has a large on-screen button (at least 44 px) for mouse and touch. **Tomar foto** (top-right) and **Descargar diploma** both open a **preview** first: you decide whether to download, so a stray tap never drops a file into your Downloads by accident.
+
+## Progresión y escenarios
+- **Premios (tecla 8):** un snack da +15 puntos y un poco de cariño, pero **nunca supera el 10 % de la comida diaria** de Pan (cupo que se reinicia cada día de juego). Los premios son un gusto, no su comida.
+- **Escenarios desbloqueables:** además de la **casa** y el **parque**, al llegar a **150 puntos** se abre la **playa** (Pan juega con perritos del mar) y a los **250** el **paraíso perruno** (pradera con huesitos, premios y amor). El botón de viajar (**7**) recorre en círculo los escenarios que ya tengas desbloqueados.
 
 ## Project structure
 ```
